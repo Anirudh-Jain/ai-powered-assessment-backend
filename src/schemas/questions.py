@@ -57,6 +57,14 @@ class QuestionOut(BaseModel):
     question_order: int
 
 
+class QuestionStats(BaseModel):
+    question_id: str
+    question_text: str
+    question_type: QuestionType
+    marks: int
+    average_marks: float
+
+
 class QuestionGenerateRequest(BaseModel):
     topic: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
