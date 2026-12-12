@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 
 from src.config import settings
 
@@ -41,8 +41,11 @@ def read_access_token(token: str) -> str | None:
     """Return the user id, or None if the token is invalid or expired."""
     try:
         payload = jwt.decode(
-            token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["sub", "exp"]},
         )
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None
-    return payload.get("sub")
+    return payload["sub"]

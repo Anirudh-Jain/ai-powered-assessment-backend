@@ -1,4 +1,4 @@
-from jose import jwt
+import jwt
 
 from src.config import settings
 from src.services import rate_limit
@@ -62,10 +62,14 @@ def test_repeated_login_failures_are_limited(anonymous):
 
 
 def test_invalid_tokens_are_rejected(anonymous):
-    expired = jwt.encode({"sub": "x", "exp": 1}, settings.JWT_SECRET, "HS256")
-    forged = jwt.encode({"sub": "x"}, "another-secret", "HS256")
+    future = 4102444800  # the year 2100
+    secret = settings.JWT_SECRET
+    expired = jwt.encode({"sub": "x", "exp": 1}, secret, "HS256")
+    endless = jwt.encode({"sub": "x"}, secret, "HS256")
+    forged = jwt.encode({"sub": "x", "exp": future}, "another-" + secret, "HS256")
+    unsigned = jwt.encode({"sub": "x", "exp": future}, None, "none")
     anonymous("GET", "/auth/me", 401)
-    for token in ("garbage", expired, forged):
+    for token in ("garbage", expired, endless, forged, unsigned):
         anonymous("GET", "/auth/me", 401, headers={"Authorization": f"Bearer {token}"})
 
 
