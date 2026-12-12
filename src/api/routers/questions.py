@@ -1,13 +1,16 @@
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from src.api.deps import DbSession, Teacher
 from src.api.routers.exams import get_visible_exam, lock_draft_exam
-from src.models import Exam, Question, User
+from src.models import Exam, Question, Submission, SubmissionAnswer, User
+from src.models.submission import GRADED
 from src.schemas.common import Id
 from src.schemas.questions import (
     QuestionGenerateRequest,
     QuestionOut,
+    QuestionStats,
     QuestionWrite,
 )
 from src.services import ai, rate_limit
@@ -36,6 +39,31 @@ def _draft_question(
 @router.get("", response_model=list[QuestionOut])
 def list_questions(exam_id: Id, db: DbSession, teacher: Teacher):
     return get_visible_exam(db, teacher, exam_id).questions
+
+
+@router.get("/stats", response_model=list[QuestionStats])
+def question_stats(exam_id: Id, db: DbSession, teacher: Teacher):
+    """Average marks per question over graded submissions, hardest first."""
+    exam = get_visible_exam(db, teacher, exam_id)
+    rows = db.execute(
+        select(SubmissionAnswer.question_id, func.avg(SubmissionAnswer.marks_obtained))
+        .join(SubmissionAnswer.submission)
+        .where(Submission.exam_id == exam.id, Submission.status == GRADED)
+        .group_by(SubmissionAnswer.question_id)
+    )
+    averages = {question_id: float(average) for question_id, average in rows}
+    stats = [
+        QuestionStats(
+            question_id=question.id,
+            question_text=question.question_text,
+            question_type=question.question_type,
+            marks=question.marks,
+            average_marks=averages[question.id],
+        )
+        for question in exam.questions
+        if question.id in averages
+    ]
+    return sorted(stats, key=lambda stat: stat.average_marks / stat.marks)
 
 
 @router.post("", response_model=QuestionOut, status_code=201)

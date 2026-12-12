@@ -83,12 +83,17 @@ def test_demo_workspaces_are_isolated(anonymous, student):
     [exam] = anonymous("GET", "/exams", **bearer(first, "student"))
     [own] = anonymous("GET", "/exams", **bearer(first, "teacher"))
     assert exam["id"] == own["id"]
-    assert own["submission_count"] == 1
+    assert own["submission_count"] == 6
     anonymous("GET", f"/exams/{exam['id']}", 404, **bearer(second, "student"))
     assert student("GET", "/exams") == []
 
-    [sample] = anonymous("GET", "/submissions", **bearer(first, "teacher"))
-    assert (sample["status"], sample["final_score"]) == ("graded", 8)
+    samples = anonymous("GET", "/submissions", **bearer(first, "teacher"))
+    assert {sample["status"] for sample in samples} == {"graded"}
+    assert [sample["final_score"] for sample in samples] == [8, 11, 5, 9, 3, 7]
+    stats = anonymous(
+        "GET", f"/exams/{exam['id']}/questions/stats", **bearer(first, "teacher")
+    )
+    assert len(stats) == 6
 
     login = {"email": first["teacher"]["user"]["email"], "password": "!"}
     anonymous("POST", "/auth/login", 401, json=login)

@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import update
 
 from src.models import Submission
@@ -208,6 +209,30 @@ def test_teacher_can_override_marks(student, teacher, sign_up, make_exam, fake_g
     sign_up("other", "teacher")("PUT", marks, 404, json={"marks_obtained": 3})
     result = teacher("PUT", marks, json={"marks_obtained": 3, "feedback": "Fine"})
     assert (result["status"], result["final_score"]) == ("graded", 5)
+
+
+def test_question_stats_cover_graded_submissions(
+    student, teacher, sign_up, make_exam, fake_grader
+):
+    exam = make_exam(CHOICE, WRITTEN)
+    path = f"/exams/{exam['id']}/questions/stats"
+    assert teacher("GET", path) == []
+
+    others = [sign_up(f"student-{n}", "student") for n in range(3)]
+    for client, choice in zip([student, *others], ["42", "36", "36", "42"]):
+        if client is others[2]:  # not fully graded, so not counted
+            fake_grader.error = ai.AIProviderError("quota")
+        attempt = start(client, exam)
+        body = answers(attempt, choice, "x")
+        client("POST", f"/submissions/{attempt['id']}/submit", json=body)
+
+    hardest, easiest = teacher("GET", path)
+    assert hardest["question_text"] == CHOICE["question_text"]
+    assert hardest["average_marks"] == pytest.approx(2 / 3)
+    assert (easiest["average_marks"], easiest["marks"]) == (2.5, 3)
+
+    student("GET", path, 403)
+    sign_up("other", "teacher")("GET", path, 404)
 
 
 def test_submissions_are_private(student, sign_up, make_exam):
