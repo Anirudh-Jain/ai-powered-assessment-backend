@@ -4,7 +4,7 @@ REST API for Assenzo, an assessment platform for hiring, training and teaching.
 Creators draft questions with AI, participants take timed assessments, and written
 answers are scored automatically with feedback.
 
-**[Try the live demo](https://ai-powered-assessment.vercel.app)**: one click, no sign-up. The free API host sleeps
+**[Try the live demo](https://assenzo.vercel.app)**: one click, no sign-up. The free API host sleeps
 when idle, so the first visit can take about a minute.
 
 The web app lives in a separate repository,
