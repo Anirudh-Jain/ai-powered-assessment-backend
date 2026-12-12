@@ -25,6 +25,9 @@ Browser ──> Next.js (Vercel) ──> FastAPI (Render) ──> PostgreSQL (Ne
   true/false answers are marked by exact match; only written answers use AI, sent
   together to save quota. Failed grading can be retried and keeps finished marks,
   and grading cut short by a restart resumes at startup.
+- **Shuffled papers.** Questions are grouped by marks, lowest first, and shuffled
+  within each group. The order differs between students but stays fixed for each
+  attempt, with nothing extra to store.
 - **Server-enforced exams.** One timed attempt per student, with autosave. Late
   answers are ignored, and abandoned attempts are closed with the answers saved so
   far. Row locks keep simultaneous saves and submits consistent.

@@ -1,13 +1,14 @@
 """Exam attempts: deadlines, saving answers and submitting."""
 
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 
 from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.config import settings
-from src.models import Exam, Submission, SubmissionAnswer, User
+from src.models import Exam, Question, Submission, SubmissionAnswer, User
 from src.models.submission import GRADED, GRADING, IN_PROGRESS
 from src.schemas.submissions import (
     AnswerIn,
@@ -119,11 +120,25 @@ def to_summary(submission: Submission) -> SubmissionSummary:
     return SubmissionSummary(**_summary_fields(submission))
 
 
+def questions_in_order(submission: Submission) -> list[Question]:
+    """The exam's questions from fewest to most marks, shuffled among equals.
+
+    The shuffle depends only on the ids, so it differs between students but
+    stays the same whenever an attempt is reopened, graded or reviewed.
+    """
+
+    def position(question: Question) -> tuple[int, str]:
+        key = f"{submission.id}:{question.id}"
+        return question.marks, sha256(key.encode()).hexdigest()
+
+    return sorted(submission.exam.questions, key=position)
+
+
 def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
     show_grading = viewer.role == "teacher" or submission.status == GRADED
     answers = {answer.question_id: answer for answer in submission.answers}
     items = []
-    for question in submission.exam.questions:
+    for question in questions_in_order(submission):
         answer = answers.get(question.id)
         item = SubmissionItem(
             question_id=question.id,

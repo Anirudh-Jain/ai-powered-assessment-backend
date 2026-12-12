@@ -34,6 +34,45 @@ _SAMPLE = [
     ),
     (
         {
+            "question_type": "true_false",
+            "question_text": "A GET request should not change data on the server.",
+            "options": ["True", "False"],
+            "correct_answer": "True",
+            "marks": 1,
+        },
+        {"answer": "True", "marks_obtained": 1, "feedback": "Correct."},
+    ),
+    (
+        {
+            "question_type": "multiple_choice",
+            "question_text": "Which HTML element creates a link to another page?",
+            "options": ["<a>", "<link>", "<nav>", "<url>"],
+            "correct_answer": "<a>",
+            "marks": 1,
+        },
+        {"answer": "<a>", "marks_obtained": 1, "feedback": "Correct."},
+    ),
+    (
+        {
+            "question_type": "multiple_choice",
+            "question_text": "What does an httpOnly cookie prevent?",
+            "options": [
+                "Page scripts reading it",
+                "The server reading it",
+                "It being sent over HTTPS",
+                "It expiring",
+            ],
+            "correct_answer": "Page scripts reading it",
+            "marks": 2,
+        },
+        {
+            "answer": "Page scripts reading it",
+            "marks_obtained": 2,
+            "feedback": "Correct.",
+        },
+    ),
+    (
+        {
             "question_type": "short_answer",
             "question_text": (
                 "What is the difference between authentication and authorization?"
