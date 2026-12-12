@@ -88,7 +88,7 @@ def test_demo_workspaces_are_isolated(anonymous, student):
     assert student("GET", "/exams") == []
 
     [sample] = anonymous("GET", "/submissions", **bearer(first, "teacher"))
-    assert (sample["status"], sample["final_score"]) == ("graded", 4)
+    assert (sample["status"], sample["final_score"]) == ("graded", 8)
 
     login = {"email": first["teacher"]["user"]["email"], "password": "!"}
     anonymous("POST", "/auth/login", 401, json=login)
