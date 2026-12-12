@@ -88,13 +88,13 @@ _WEAK = (
 )
 
 # (name, answers to the choice questions in order, written answer), newest first
-_CLASSMATES = [
-    ("Sample Classmate", ["201", "False", "True", "<a>", "Page scripts reading it"], _PARTIAL),
-    ("Sample Classmate 2", ["201", "True", "True", "<a>", "Page scripts reading it"], _FULL),
-    ("Sample Classmate 3", ["200", "True", "True", "<a>", "It expiring"], _PARTIAL),
-    ("Sample Classmate 4", ["201", "True", "True", "<a>", "The server reading it"], _FULL),
-    ("Sample Classmate 5", ["200", "False", "True", "<link>", "Page scripts reading it"], _WEAK),
-    ("Sample Classmate 6", ["200", "True", "True", "<a>", "It being sent over HTTPS"], _FULL),
+_OTHER_PARTICIPANTS = [
+    ("Sample Participant", ["201", "False", "True", "<a>", "Page scripts reading it"], _PARTIAL),
+    ("Sample Participant 2", ["201", "True", "True", "<a>", "Page scripts reading it"], _FULL),
+    ("Sample Participant 3", ["200", "True", "True", "<a>", "It expiring"], _PARTIAL),
+    ("Sample Participant 4", ["201", "True", "True", "<a>", "The server reading it"], _FULL),
+    ("Sample Participant 5", ["200", "False", "True", "<link>", "Page scripts reading it"], _WEAK),
+    ("Sample Participant 6", ["200", "True", "True", "<a>", "It being sent over HTTPS"], _FULL),
 ]  # fmt: skip
 
 
@@ -138,8 +138,8 @@ def _graded_answers(
 def create_demo_workspace(db: Session) -> tuple[User, User]:
     """Create a teacher, a student and a sample exam a small class has taken."""
     workspace_id = str(uuid4())
-    teacher = _demo_user("teacher", "Demo Teacher", workspace_id)
-    student = _demo_user("student", "Demo Student", workspace_id)
+    teacher = _demo_user("teacher", "Demo Creator", workspace_id)
+    student = _demo_user("student", "Demo Participant", workspace_id)
     now = datetime.now(UTC)
 
     questions = [
@@ -148,7 +148,7 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
     ]
     exam = Exam(
         title="Web Fundamentals",
-        description="A short sample exam mixing automatic and AI-graded questions.",
+        description="A short sample assessment mixing automatic and AI-scored questions.",
         duration_minutes=15,
         pass_percentage=60,
         is_published=True,
@@ -156,7 +156,7 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
         questions=questions,
     )
     db.add_all([teacher, student, exam])
-    for index, (name, choices, written) in enumerate(_CLASSMATES):
+    for index, (name, choices, written) in enumerate(_OTHER_PARTICIPANTS):
         submitted_at = now - timedelta(minutes=20 * index)
         answers = _graded_answers(questions, choices, written)
         for answer in answers:

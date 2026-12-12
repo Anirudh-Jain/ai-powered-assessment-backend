@@ -58,7 +58,7 @@ def _grade(db: Session, submission: Submission) -> None:
             question_type=answer.question.question_type,
             reference_answer=answer.question.correct_answer,
             max_marks=answer.question.marks,
-            student_answer=answer.answer,
+            participant_answer=answer.answer,
         )
         for answer in pending
     ]

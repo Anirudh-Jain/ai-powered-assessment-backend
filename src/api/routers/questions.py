@@ -22,7 +22,9 @@ MAX_QUESTIONS = 100
 
 def _next_order(exam: Exam, adding: int = 1) -> int:
     if len(exam.questions) + adding > MAX_QUESTIONS:
-        raise HTTPException(409, f"An exam can have at most {MAX_QUESTIONS} questions")
+        raise HTTPException(
+            409, f"An assessment can have at most {MAX_QUESTIONS} questions"
+        )
     return max((q.question_order for q in exam.questions), default=0) + 1
 
 

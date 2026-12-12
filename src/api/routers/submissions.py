@@ -38,7 +38,7 @@ def _get_submission(db: Session, user: User, submission_id: str) -> Submission:
         _visible_submissions(user).where(Submission.id == submission_id)
     )
     if submission is None:
-        raise HTTPException(404, "Submission not found")
+        raise HTTPException(404, "Attempt not found")
     return submission
 
 
@@ -48,7 +48,7 @@ def _write_answers(
     """Lock the attempt and apply answers, unless time has run out."""
     submission = _get_submission(db, student, submission_id)
     if not service.lock_attempt(db, submission):
-        raise HTTPException(409, "This exam has already been submitted")
+        raise HTTPException(409, "This assessment has already been submitted")
     if not service.is_expired(submission):
         service.store_answers(submission, data.answers)
     return submission
@@ -68,7 +68,7 @@ def start_exam(
         # Shared lock: the exam cannot be unpublished while the attempt is created.
         published = select(Exam.id).where(Exam.id == exam_id, Exam.is_published)
         if db.scalar(published.with_for_update(read=True)) is None:
-            raise HTTPException(404, "Exam not found")
+            raise HTTPException(404, "Assessment not found")
         attempt = Submission(
             exam_id=exam_id, student_id=student.id, started_at=datetime.now(UTC)
         )
@@ -145,7 +145,7 @@ def regrade(
     submission = _get_submission(db, teacher, submission_id)
     service.lock_attempt(db, submission)
     if submission.status != GRADING_FAILED:
-        raise HTTPException(409, "Only submissions whose grading failed can be retried")
+        raise HTTPException(409, "Only attempts whose scoring failed can be retried")
     submission.status = GRADING
     db.commit()
     background.add_task(grade_submission, submission.id)
@@ -166,12 +166,12 @@ def override_marks(
     submission = _get_submission(db, teacher, submission_id)
     service.lock_attempt(db, submission)
     if submission.status in (IN_PROGRESS, GRADING):
-        raise HTTPException(409, "Wait until grading has finished")
+        raise HTTPException(409, "Wait until scoring has finished")
     answer = next((a for a in submission.answers if a.question_id == question_id), None)
     if answer is None:
         raise HTTPException(404, "Answer not found")
     if data.marks_obtained > answer.question.marks:
-        raise HTTPException(422, f"Marks cannot exceed {answer.question.marks}")
+        raise HTTPException(422, f"Points cannot exceed {answer.question.marks}")
 
     answer.marks_obtained = data.marks_obtained
     if data.feedback is not None:

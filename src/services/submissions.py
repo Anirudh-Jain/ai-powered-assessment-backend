@@ -53,7 +53,9 @@ def store_answers(submission: Submission, answers: list[AnswerIn]) -> None:
     saved = {answer.question_id: answer for answer in submission.answers}
     for item in answers:
         if item.question_id not in question_ids:
-            raise HTTPException(422, "An answer refers to a question not in this exam")
+            raise HTTPException(
+                422, "An answer refers to a question not in this assessment"
+            )
         if item.question_id not in saved:
             saved[item.question_id] = SubmissionAnswer(question_id=item.question_id)
             submission.answers.append(saved[item.question_id])
