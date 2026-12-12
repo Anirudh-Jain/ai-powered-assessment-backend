@@ -1,129 +1,111 @@
-# AI Assessment Backend Repository
+# AI Assessment: Backend
 
-This repository contains the single backend service for the AI Powered Assessment & Examination Platform.
+REST API for an exam platform where teachers draft questions with AI, students
+take timed exams, and written answers are graded automatically with feedback.
 
-The frontend is stored in a separate repository under `frontend/`.
-
-## Repository Layout
+The web app lives in a separate repository,
+[ai-powered-assessment-frontend](https://github.com/Anirudh-Jain/ai-powered-assessment-frontend).
 
 ```
-src/
-  config.py
-  main.py
-Dockerfile
-pyproject.toml
-uv.lock
-.python-version
-frontend/             # Separate Next.js frontend repository
-docker-compose.yml    # Local full-stack orchestration
-Makefile              # Development helpers
-.env.example          # Environment variable template
-README.md             # Backend repository documentation
+Browser ──> Next.js (Vercel) ──> FastAPI (Render) ──> PostgreSQL (Neon)
+            httpOnly cookie      JWT bearer      └──> any OpenAI-compatible AI API
 ```
 
-## Technology Stack
+**Stack:** Python 3.11, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, Docker, uv
 
-- **Backend**: FastAPI 0.115+, Python 3.11+, uv package manager
-- **Database**: PostgreSQL 16
-- **AI**: OpenAI API
-- **Frontend**: Next.js 16+ (separate repository)
-- **Containers**: Docker, Docker Compose
+## How it works
 
-## Quick Start
+- **Swappable AI provider.** One client talks to Groq, Gemini, OpenRouter or any
+  other OpenAI-compatible API. Responses use strict JSON schemas, with JSON mode
+  as a fallback, and are always validated before they are saved.
+- **Background grading.** Submitting returns at once. Multiple-choice and
+  true/false answers are marked by exact match; only written answers use AI, sent
+  together to save quota. Failed grading can be retried and keeps finished marks,
+  and grading cut short by a restart resumes at startup.
+- **Server-enforced exams.** One timed attempt per student, with autosave. Late
+  answers are ignored, and abandoned attempts are closed with the answers saved so
+  far. Row locks keep simultaneous saves and submits consistent.
+- **Access control.** Teachers only reach their own exams. Students never receive
+  the answer key before their result is final.
+- **Demo workspaces.** `POST /auth/demo` creates a private teacher, student and
+  sample exam, so visitors can try everything without signing up.
 
-### 1. Prepare Environment
+## Run the full stack with Docker
+
+Clone both repositories side by side, then:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Set a unique `JWT_SECRET` with at least 32 characters, configure `CORS_ORIGINS`, and add your OpenAI API key to `.env` before starting the services.
-
-### 2. Start Services
+Set `JWT_SECRET` (at least 32 characters) and `AI_API_KEY` in `.env`, then:
 
 ```powershell
-make up
+docker compose up --build
 ```
 
-### 3. Verify Health
+Open http://localhost:3000 for the app or http://localhost:8000/docs for the API.
 
-```powershell
-curl http://localhost:8000/health
-```
+## Run the backend alone
 
-### 4. Open Frontend
-
-Open http://localhost:3000 in your browser.
-
-## Running Locally
-
-### Backend
-
-Standard psycopg requires the PostgreSQL `libpq` client library. Docker installs it automatically; local development machines must have it installed and available on `PATH`.
+This needs [uv](https://docs.astral.sh/uv/) and PostgreSQL's `libpq` on `PATH`.
+Point `DATABASE_URL` in `.env` at your database, using `localhost` instead of
+`postgres` as the host. The Compose database is published on port 5433.
 
 ```powershell
 uv sync --group dev
+uv run alembic upgrade head
 uv run fastapi dev
 ```
 
-Or use the Make target from the repository root:
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Signs access tokens; at least 32 characters |
+| `AI_API_KEY` | Key for the AI provider. Without it, everything except AI works |
+| `AI_BASE_URL`, `AI_MODEL` | Provider and model, see below |
+| `AI_TIMEOUT_MS` | Limit for each AI request (default 60000) |
+| `AI_REASONING_EFFORT` | Default `low`; leave empty if the model rejects it |
+| `JWT_EXPIRATION_HOURS` | Default 24 |
+| `LOG_LEVEL` | Default `INFO` |
+
+| Provider | `AI_BASE_URL` | Example `AI_MODEL` |
+|---|---|---|
+| [Groq](https://console.groq.com) (default) | `https://api.groq.com/openai/v1` | `openai/gpt-oss-20b` |
+| [Gemini](https://aistudio.google.com) | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-3.8-flash` |
+| [OpenRouter](https://openrouter.ai) | `https://openrouter.ai/api/v1` | a model with structured outputs |
+
+Free AI plans have request limits and may use submitted content to improve their
+products. Review the provider's terms before grading real students' work.
+
+## Tests
 
 ```powershell
-make backend-dev
+uv run pytest
 ```
 
-### Frontend
+Tests use SQLite and a fake AI provider. Set `TEST_DATABASE_URL` to run them on
+PostgreSQL. **The tests erase that database**, so use an empty one. CI runs both.
 
-```powershell
-make frontend-dev
-```
+## Deploy for free
 
-### Run Tests
+1. **Database:** create a project on [Neon](https://neon.com) and copy its
+   connection string.
+2. **AI key:** create one with a provider from the table above.
+3. **Backend:** on [Render](https://render.com), choose New > Blueprint and select
+   this repository. `render.yaml` sets everything up; enter `DATABASE_URL` and
+   `AI_API_KEY` when asked. To use another provider, also change `AI_BASE_URL` and
+   `AI_MODEL`. Migrations run on every start.
+4. **Check** that `https://<your-service>.onrender.com/health/ready` says `ready`.
+5. **Frontend:** import the frontend repository on [Vercel](https://vercel.com) and
+   set `BACKEND_URL` to the Render URL.
 
-```powershell
-make test
-```
+Render's free services sleep after 15 idle minutes and take about a minute to
+wake. The web app shows a notice while that happens.
 
-## Docker Compose
+## Known limits
 
-The compose stack includes:
-
-- `postgres` database
-- `backend` FastAPI service
-- `frontend` optional Next.js container
-
-SQLAlchemy models and the request-scoped session dependency live under `src/models/` and `src/db/`. The API handlers remain mock-backed until persistence is wired into the routes. PostgreSQL URLs use the `postgresql+psycopg://` dialect.
-
-Run `uv run alembic upgrade head` to apply migrations. In Docker Compose, use `docker compose run --rm backend alembic upgrade head` before deploying the backend. Create new revisions with `uv run alembic revision --autogenerate -m "describe schema change"`, review the generated file, and commit it with the model changes.
-
-## Environment Variables
-
-Use `.env.example` as a template.
-Do not use sample database credentials or reuse secrets in production; provide deployment-specific values through the environment.
-
-```env
-OPENAI_API_KEY=your-openai-api-key-here
-POSTGRES_USER=assessmentuser
-POSTGRES_PASSWORD=assessmentpass123
-POSTGRES_DB=assessment_db
-DATABASE_URL=postgresql+psycopg://assessmentuser:assessmentpass123@postgres:5432/assessment_db
-JWT_SECRET=your-secret-key-change-in-production
-NEXT_PUBLIC_API_URL=http://localhost:8000
-LOG_LEVEL=INFO
-NODE_ENV=development
-ENVIRONMENT=development
-```
-
-## Notes
-
-- The backend project and source code live at the repository root.
-- `frontend/` is intentionally a separate Git repository.
-- Root `.gitignore` excludes the nested `frontend/` repository.
-
-## Next Steps
-
-1. Add Alembic migrations and wire API routes to database sessions.
-2. Add OpenAI integration in grading and question-generation services.
-3. Connect the frontend to persisted API endpoints.
-4. Implement authentication and authorization.
-5. Expand tests and prepare deployment.
+- Rate limits are kept in memory, so they assume a single instance.
+- Anyone can register as a teacher; there is no approval or email verification.

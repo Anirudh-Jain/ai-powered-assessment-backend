@@ -24,6 +24,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20))
+    # Isolates each demo session: students only see exams from their own
+    # workspace. NULL is the shared workspace for registered users.
+    workspace_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), nullable=True, index=True
+    )
 
     exams: Mapped[list["Exam"]] = relationship(back_populates="creator")
     submissions: Mapped[list["Submission"]] = relationship(back_populates="student")

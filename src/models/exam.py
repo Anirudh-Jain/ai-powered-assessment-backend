@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,7 +29,6 @@ class Exam(Base):
     __tablename__ = "exams"
     __table_args__ = (
         CheckConstraint("duration_minutes > 0", name="ck_exams_duration_positive"),
-        CheckConstraint("total_questions > 0", name="ck_exams_questions_positive"),
         CheckConstraint(
             "pass_percentage BETWEEN 0 AND 100", name="ck_exams_pass_percentage"
         ),
@@ -39,8 +40,10 @@ class Exam(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     duration_minutes: Mapped[int] = mapped_column(Integer)
-    total_questions: Mapped[int] = mapped_column(Integer)
     pass_percentage: Mapped[float] = mapped_column(Numeric(5, 2))
+    is_published: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -53,5 +56,6 @@ class Exam(Base):
         back_populates="exam",
         cascade="all, delete-orphan",
         passive_deletes=True,
+        order_by="Question.question_order",
     )
     submissions: Mapped[list["Submission"]] = relationship(back_populates="exam")

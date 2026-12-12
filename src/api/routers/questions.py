@@ -1,20 +1,107 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from sqlalchemy.orm import Session
 
-from src.schemas.questions import Question, QuestionGenerateRequest
+from src.api.deps import DbSession, Teacher
+from src.api.routers.exams import get_visible_exam, lock_draft_exam
+from src.models import Exam, Question, User
+from src.schemas.common import Id
+from src.schemas.questions import (
+    QuestionGenerateRequest,
+    QuestionOut,
+    QuestionWrite,
+)
+from src.services import ai, rate_limit
 
-router = APIRouter()
+router = APIRouter(prefix="/exams/{exam_id}/questions", tags=["questions"])
+
+MAX_QUESTIONS = 100
 
 
-@router.get("/questions", response_model=list[Question])
-async def list_questions(exam_id: str | None = None):
-    return []
+def _next_order(exam: Exam, adding: int = 1) -> int:
+    if len(exam.questions) + adding > MAX_QUESTIONS:
+        raise HTTPException(409, f"An exam can have at most {MAX_QUESTIONS} questions")
+    return max((q.question_order for q in exam.questions), default=0) + 1
 
 
-@router.post("/questions", response_model=Question)
-async def create_question(question: Question):
+def _draft_question(
+    db: Session, teacher: User, exam_id: str, question_id: str
+) -> Question:
+    exam = lock_draft_exam(db, teacher, exam_id)
+    for question in exam.questions:
+        if question.id == question_id:
+            return question
+    raise HTTPException(404, "Question not found")
+
+
+@router.get("", response_model=list[QuestionOut])
+def list_questions(exam_id: Id, db: DbSession, teacher: Teacher):
+    return get_visible_exam(db, teacher, exam_id).questions
+
+
+@router.post("", response_model=QuestionOut, status_code=201)
+def create_question(exam_id: Id, data: QuestionWrite, db: DbSession, teacher: Teacher):
+    exam = lock_draft_exam(db, teacher, exam_id)
+    question = Question(**data.model_dump(), question_order=_next_order(exam))
+    exam.questions.append(question)
+    db.commit()
     return question
 
 
-@router.post("/questions/generate", response_model=list[Question])
-async def generate_questions(params: QuestionGenerateRequest):
-    return []
+@router.post("/generate", response_model=list[QuestionOut], status_code=201)
+def generate_questions(
+    exam_id: Id, params: QuestionGenerateRequest, db: DbSession, teacher: Teacher
+):
+    exam = lock_draft_exam(db, teacher, exam_id)
+    _next_order(exam, params.num_questions)
+    existing = [question.question_text for question in exam.questions]
+    db.commit()  # release the lock and connection during the AI call
+
+    rate_limit.question_generation.hit(teacher.id)
+    try:
+        generated = ai.generate_questions(
+            topic=params.topic,
+            count=params.num_questions,
+            question_type=params.question_type,
+            difficulty=params.difficulty,
+            existing=existing,
+        )
+    except ai.AIProviderError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+
+    exam = lock_draft_exam(db, teacher, exam_id)  # may have changed meanwhile
+    first_order = _next_order(exam, len(generated))
+    questions = [
+        Question(
+            question_text=item.question_text,
+            question_type=params.question_type,
+            options=item.options or None,
+            correct_answer=item.correct_answer,
+            marks=params.marks,
+            question_order=order,
+        )
+        for order, item in enumerate(generated, start=first_order)
+    ]
+    exam.questions.extend(questions)
+    db.commit()
+    return questions
+
+
+@router.put("/{question_id}", response_model=QuestionOut)
+def update_question(
+    exam_id: Id,
+    question_id: Id,
+    data: QuestionWrite,
+    db: DbSession,
+    teacher: Teacher,
+):
+    question = _draft_question(db, teacher, exam_id, question_id)
+    for field, value in data.model_dump().items():
+        setattr(question, field, value)
+    db.commit()
+    return question
+
+
+@router.delete("/{question_id}", status_code=204)
+def delete_question(exam_id: Id, question_id: Id, db: DbSession, teacher: Teacher):
+    db.delete(_draft_question(db, teacher, exam_id, question_id))
+    db.commit()

@@ -1,12 +1,25 @@
 """FastAPI application setup."""
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routers import auth, exams, grades, health, questions, submissions
+from src.api.routers import auth, exams, health, questions, submissions
 from src.config import settings
+from src.services.grading import resume_interrupted_grading
 
-app = FastAPI(title=settings.API_TITLE, version=settings.API_VERSION)
+logging.basicConfig(level=settings.LOG_LEVEL.upper())
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    resume_interrupted_grading()
+    yield
+
+
+app = FastAPI(title=settings.API_TITLE, version=settings.API_VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,4 +34,3 @@ app.include_router(auth.router)
 app.include_router(exams.router)
 app.include_router(questions.router)
 app.include_router(submissions.router)
-app.include_router(grades.router)

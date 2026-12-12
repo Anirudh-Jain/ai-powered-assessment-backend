@@ -1,0 +1,19 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: ai-assessment-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      # "sync: false" values are entered in the Render dashboard, never in Git.
+      - key: DATABASE_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_MODEL
+        value: openai/gpt-oss-20b
