@@ -96,6 +96,29 @@ def test_one_attempt_per_student(student, make_exam, fake_grader):
     assert start(student, exam)["status"] == "graded"
 
 
+def test_questions_are_grouped_by_marks_and_shuffled(
+    student, teacher, sign_up, make_exam
+):
+    marks = [5, 1, 1, 5, 1, 1, 1, 1, 1, 1]
+    exam = make_exam(*(CHOICE | {"marks": value} for value in marks))
+    attempt = start(student, exam)
+    assert [item["marks"] for item in attempt["items"]] == sorted(marks)
+
+    def order(view):
+        return [item["question_id"] for item in view["items"]]
+
+    # Reopening the exam, or a teacher reviewing it, shows the same order.
+    path = f"/submissions/{attempt['id']}"
+    assert order(start(student, exam)) == order(attempt)
+    assert order(student("GET", path)) == order(teacher("GET", path)) == order(attempt)
+
+    # Five students sharing one of 80,640 possible orders is effectively impossible.
+    orders = {
+        tuple(order(start(sign_up(f"student-{n}", "student"), exam))) for n in range(5)
+    }
+    assert len(orders) > 1
+
+
 def test_autosave(student, make_exam):
     attempt = start(student, make_exam(CHOICE, WRITTEN))
     path = f"/submissions/{attempt['id']}"
