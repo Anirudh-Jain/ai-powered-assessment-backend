@@ -23,6 +23,12 @@ if TYPE_CHECKING:
     from src.models.user import User
 
 
+IN_PROGRESS = "in_progress"
+GRADING = "grading"
+GRADED = "graded"
+GRADING_FAILED = "grading_failed"
+
+
 class Submission(Base):
     __tablename__ = "submissions"
     __table_args__ = (
@@ -30,6 +36,11 @@ class Submission(Base):
             "final_score IS NULL OR final_score >= 0",
             name="ck_submissions_score_nonnegative",
         ),
+        CheckConstraint(
+            "status IN ('in_progress', 'grading', 'graded', 'grading_failed')",
+            name="ck_submissions_status",
+        ),
+        UniqueConstraint("student_id", "exam_id", name="uq_submissions_student_exam"),
     )
 
     id: Mapped[str] = mapped_column(
@@ -41,11 +52,14 @@ class Submission(Base):
     exam_id: Mapped[str] = mapped_column(
         Uuid(as_uuid=False), ForeignKey("exams.id", ondelete="RESTRICT"), index=True
     )
-    submitted_at: Mapped[datetime] = mapped_column(
+    started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     final_score: Mapped[float | None] = mapped_column(Numeric(7, 2), nullable=True)
-    status: Mapped[str] = mapped_column(String(30), default="submitted")
+    status: Mapped[str] = mapped_column(String(30), default=IN_PROGRESS)
 
     student: Mapped["User"] = relationship(back_populates="submissions")
     exam: Mapped["Exam"] = relationship(back_populates="submissions")
