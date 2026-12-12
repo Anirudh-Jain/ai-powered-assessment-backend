@@ -21,8 +21,16 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_HOURS: int = 24
 
-    OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4"
+    # Any OpenAI-compatible provider works; see the README for tested base URLs.
+    AI_BASE_URL: str = "https://api.groq.com/openai/v1"
+    AI_API_KEY: str = ""
+    AI_MODEL: str = "openai/gpt-oss-20b"
+    AI_TIMEOUT_MS: int = Field(default=60_000, gt=0)
+    # Leave empty for models that reject the reasoning_effort parameter.
+    AI_REASONING_EFFORT: str = "low"
+
+    # Extra time allowed after the deadline for the final submit to arrive.
+    SUBMIT_GRACE_SECONDS: int = Field(default=30, ge=0)
 
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
     LOG_LEVEL: str = "INFO"
