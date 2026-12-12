@@ -35,13 +35,13 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 def require_teacher(user: CurrentUser) -> User:
     if user.role != "teacher":
-        raise HTTPException(status_code=403, detail="Only teachers can do this")
+        raise HTTPException(status_code=403, detail="Only creators can do this")
     return user
 
 
 def require_student(user: CurrentUser) -> User:
     if user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can do this")
+        raise HTTPException(status_code=403, detail="Only participants can do this")
     return user
 
 

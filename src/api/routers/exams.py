@@ -25,7 +25,7 @@ def visible_exams(user: User):
 def get_visible_exam(db: Session, user: User, exam_id: str) -> Exam:
     exam = db.scalar(visible_exams(user).where(Exam.id == exam_id))
     if exam is None:
-        raise HTTPException(404, "Exam not found")
+        raise HTTPException(404, "Assessment not found")
     return exam
 
 
@@ -39,14 +39,14 @@ def lock_own_exam(db: Session, teacher: User, exam_id: str) -> Exam:
         .execution_options(populate_existing=True)
     )
     if exam is None:
-        raise HTTPException(404, "Exam not found")
+        raise HTTPException(404, "Assessment not found")
     return exam
 
 
 def lock_draft_exam(db: Session, teacher: User, exam_id: str) -> Exam:
     exam = lock_own_exam(db, teacher, exam_id)
     if exam.is_published:
-        raise HTTPException(409, "Unpublish this exam before editing it")
+        raise HTTPException(409, "Unpublish this assessment before editing it")
     return exam
 
 
@@ -130,7 +130,7 @@ def update_exam(exam_id: Id, data: ExamWrite, db: DbSession, teacher: Teacher):
 def delete_exam(exam_id: Id, db: DbSession, teacher: Teacher):
     exam = lock_own_exam(db, teacher, exam_id)
     if _has_submissions(db, exam):
-        raise HTTPException(409, "This exam has submissions and cannot be deleted")
+        raise HTTPException(409, "This assessment has attempts and cannot be deleted")
     db.delete(exam)
     db.commit()
 
@@ -149,7 +149,7 @@ def publish_exam(exam_id: Id, db: DbSession, teacher: Teacher):
 def unpublish_exam(exam_id: Id, db: DbSession, teacher: Teacher):
     exam = lock_own_exam(db, teacher, exam_id)
     if _has_submissions(db, exam):
-        raise HTTPException(409, "Students have already started this exam")
+        raise HTTPException(409, "Participants have already started this assessment")
     exam.is_published = False
     db.commit()
     return _to_out(db, teacher, [exam])[0]

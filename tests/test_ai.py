@@ -170,7 +170,7 @@ def answer(text="x", max_marks=3):
         question_type="essay",
         reference_answer="R",
         max_marks=max_marks,
-        student_answer=text,
+        participant_answer=text,
     )
 
 

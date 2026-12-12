@@ -53,7 +53,7 @@ def test_take_exam_and_get_graded(student, teacher, make_exam, fake_grader):
 
     # Only the written answer is sent to the AI provider.
     [[sent]] = fake_grader.calls
-    assert (sent.student_answer, sent.max_marks) == ("A placeholder", 3)
+    assert (sent.participant_answer, sent.max_marks) == ("A placeholder", 3)
 
     [summary] = teacher("GET", "/submissions", params={"exam_id": exam["id"]})
     assert (summary["student_name"], summary["final_score"]) == ("Student", 4.5)

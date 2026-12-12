@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    API_TITLE: str = "AI Powered Assessment Backend"
+    API_TITLE: str = "Assenzo API"
     API_VERSION: str = "0.1.0"
 
     DATABASE_URL: str
