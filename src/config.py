@@ -11,6 +11,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Validation errors reach the logs, so they must not contain secrets.
+        hide_input_in_errors=True,
     )
 
     API_TITLE: str = "AI Powered Assessment Backend"

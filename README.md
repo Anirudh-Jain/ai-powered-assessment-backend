@@ -3,6 +3,9 @@
 REST API for an exam platform where teachers draft questions with AI, students
 take timed exams, and written answers are graded automatically with feedback.
 
+**[Try the live demo](https://ai-powered-assessment.vercel.app)**: one click, no sign-up. The free API host sleeps
+when idle, so the first visit can take about a minute.
+
 The web app lives in a separate repository,
 [ai-powered-assessment-frontend](https://github.com/Anirudh-Jain/ai-powered-assessment-frontend).
 
@@ -95,8 +98,9 @@ PostgreSQL. **The tests erase that database**, so use an empty one. CI runs both
    connection string.
 2. **AI key:** create one with a provider from the table above.
 3. **Backend:** on [Render](https://render.com), choose New > Blueprint and select
-   this repository. `render.yaml` sets everything up; enter `DATABASE_URL` and
-   `AI_API_KEY` when asked. To use another provider, also change `AI_BASE_URL` and
+   this repository. `render.yaml` sets everything up. If you are not asked for
+   `DATABASE_URL` and `AI_API_KEY`, add them on the service's Environment page and
+   keep the variables already there. To use another provider, also change `AI_BASE_URL` and
    `AI_MODEL`. Migrations run on every start.
 4. **Check** that `https://<your-service>.onrender.com/health/ready` says `ready`.
 5. **Frontend:** import the frontend repository on [Vercel](https://vercel.com) and
