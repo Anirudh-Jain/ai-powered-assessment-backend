@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # Leave empty for models that reject the reasoning_effort parameter.
     AI_REASONING_EFFORT: str = "low"
 
+    # Gemini embeddings let teachers add sources. Vectors from different models do
+    # not mix, so changing the model means adding every source again.
+    EMBEDDING_API_KEY: str = ""
+    EMBEDDING_MODEL: str = "gemini-embedding-2"
+
     # Extra time allowed after the deadline for the final submit to arrive.
     SUBMIT_GRACE_SECONDS: int = Field(default=30, ge=0)
 
