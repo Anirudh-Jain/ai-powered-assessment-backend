@@ -18,6 +18,9 @@ flowchart LR
     A -->|prompts| Q["Any OpenAI-compatible AI<br/>Groq by default"]
     A -->|text| G["Gemini embeddings<br/>optional"]
     A -->|fetch| P["Web pages<br/>added by creators"]
+    %% Invisible: keeps GitHub's zoom buttons off the last box.
+    P ~~~ S["#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;"]
+    style S fill:none,stroke:none
 ```
 
 **Stack:** Python 3.11, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL with
