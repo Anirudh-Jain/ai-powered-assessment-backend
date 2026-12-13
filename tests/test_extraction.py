@@ -73,6 +73,31 @@ def test_web_page_drops_navigation():
     assert "Pricing" not in "".join(passage.text for passage in passages)
 
 
+def test_web_page_text_has_no_markup():
+    filler = "<p>" + "The mantle moves slowly under the crust. " * 8 + "</p>"
+    html = f"""<html><head><title>Fire</title></head><body><article>
+      <h1>Fire <em>safety</em></h1>{filler}
+      <p>Use <strong>CO<sub>2</sub></strong> on <a href="/x">cables</a> and
+      <code>a[0]</code>.<sup class="reference">[1]</sup></p>
+      <h2>Steps<span class="mw-editsection">[edit]</span></h2>{filler}
+      <ol><li>Pull the <b>pin</b><ul><li>Twist first</li></ul></li><li>Aim low</li></ol>
+      <table><tr><th>Class</th><th>Fuel</th></tr><tr><td>A</td><td>Wood</td></tr></table>
+      <pre>line one\nline two</pre>{filler}
+    </article></body></html>"""
+    _, sections = extraction.read_web_page(html.encode())
+    first, second = (s for s in sections if s.text.strip())
+    assert (first.location, second.location) == ("Fire safety", "Steps")
+    assert first.text.strip().endswith("Use CO2 on cables and a[0].")
+    assert "1. Pull the pin\n- Twist first\n2. Aim low" in second.text
+    assert "Class | Fuel\nA | Wood" in second.text
+    assert "line one\nline two" in second.text
+
+
+def test_empty_web_page():
+    _, sections = extraction.read_web_page(b"<html><body></body></html>")
+    assert not any(section.text.strip() for section in sections)
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 def test_text_encodings(encoding):
     [section] = extraction.read_file("a.txt", "Café".encode(encoding))
