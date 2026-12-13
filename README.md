@@ -10,10 +10,14 @@ when idle, so the first visit can take about a minute.
 The web app lives in a separate repository,
 [ai-powered-assessment-frontend](https://github.com/Anirudh-Jain/ai-powered-assessment-frontend).
 
-```
-Browser ──> Next.js (Vercel) ──> FastAPI (Render) ──> PostgreSQL (Neon)
-            httpOnly cookie      JWT bearer      ├──> any OpenAI-compatible AI API
-                                                 └──> Gemini embeddings (optional)
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS| W["<b>Web app</b><br/>Next.js on Vercel"]
+    W -->|REST + JWT| A["<b>API</b><br/>FastAPI on Render"]
+    A -->|SQL| D[("PostgreSQL + pgvector<br/>Neon")]
+    A -->|prompts| Q["Any OpenAI-compatible AI<br/>Groq by default"]
+    A -->|text| G["Gemini embeddings<br/>optional"]
+    A -->|fetch| P["Web pages<br/>added by creators"]
 ```
 
 **Stack:** Python 3.11, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL with
@@ -47,6 +51,135 @@ pgvector, Docker, uv
   receive the answer key before their result is final.
 - **Demo workspaces.** `POST /auth/demo` creates a private creator, participant and
   sample assessment, so visitors can try everything without signing up.
+
+## Design
+
+Every request passes through the web app, which the sequences leave out.
+
+### Writing questions from a creator's material
+
+```mermaid
+sequenceDiagram
+    actor C as Creator
+    participant A as API
+    participant D as PostgreSQL
+    participant G as Gemini
+    participant Q as AI provider
+
+    Note over C,Q: Add a source
+    C->>A: File, link or text
+    A->>A: Extract text, split into passages
+    A->>G: Passages
+    G-->>A: One vector per passage
+    A->>D: Save passages and vectors
+
+    Note over C,Q: Generate questions
+    C->>A: Topic and chosen sources
+    A->>G: Topic
+    G-->>A: Vector
+    A->>D: Search by meaning and by keywords
+    D-->>A: Two ranked lists
+    A->>A: Merge them, keep the best 8
+    A->>Q: Topic and passages
+    Q-->>A: Questions, each naming its passage
+    A->>D: Save questions with their passages
+    A-->>C: Questions to review
+```
+
+With 8 passages or fewer, all are used without a search. If Gemini fails during a
+search, keywords are used alone.
+
+### Scoring an attempt
+
+```mermaid
+sequenceDiagram
+    actor P as Participant
+    participant A as API
+    participant D as PostgreSQL
+    participant Q as AI provider
+
+    loop While answering
+        P->>A: Autosave
+        A->>D: Lock the attempt, save answers
+    end
+    P->>A: Submit
+    A->>D: Set status to grading
+    A-->>P: Returns at once
+    Note over A,Q: In the background
+    A->>A: Score choices by exact match
+    A->>Q: Written answers, in batches
+    Q-->>A: Points and feedback
+    A->>D: Save scores, set status to graded
+```
+
+If the AI fails, the attempt becomes `grading_failed` and the creator can retry it.
+If the server restarts, attempts still in `grading` continue at startup.
+
+### Database
+
+```mermaid
+erDiagram
+    users ||--o{ exams : creates
+    users ||--o{ submissions : starts
+    users ||--o{ sources : owns
+    exams ||--o{ questions : has
+    exams ||--o{ submissions : has
+    questions ||--o{ submission_answers : "answered in"
+    submissions ||--o{ submission_answers : has
+    sources ||--o{ passages : "split into"
+
+    users {
+        uuid id PK
+        string email UK
+        string role "teacher or student"
+        uuid workspace_id "demo only"
+    }
+    exams {
+        uuid id PK
+        uuid created_by FK
+        int duration_minutes
+        decimal pass_percentage
+        bool is_published
+    }
+    questions {
+        uuid id PK
+        uuid exam_id FK
+        string question_type
+        string correct_answer
+        int marks
+        json citation "copy of the passage"
+    }
+    submissions {
+        uuid id PK
+        uuid student_id FK
+        uuid exam_id FK
+        string status
+        decimal final_score
+    }
+    submission_answers {
+        uuid id PK
+        uuid submission_id FK
+        uuid question_id FK
+        string answer
+        decimal marks_obtained
+        string feedback
+    }
+    sources {
+        uuid id PK
+        uuid owner_id FK
+        string kind "file, text or link"
+        string url
+    }
+    passages {
+        uuid id PK
+        uuid source_id FK
+        string location "page or heading"
+        string text
+        vector embedding "768 numbers"
+    }
+```
+
+Only the main columns are shown. A participant can have one attempt per assessment.
 
 The code, database and API keep their original names: `exam` is an assessment,
 `teacher` a creator, `student` a participant, `submission` an attempt and `marks`
