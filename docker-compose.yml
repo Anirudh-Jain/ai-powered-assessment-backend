@@ -42,7 +42,7 @@ services:
       start_period: 30s
 
   frontend:
-    build: ../assenzo-frontend
+    build: ../assenzo-web
     ports:
       - "3000:3000"
     environment:

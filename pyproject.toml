@@ -1,5 +1,5 @@
 [project]
-name = "assenzo-backend"
+name = "assenzo-api"
 version = "0.1.0"
 description = "API for Assenzo, an AI-powered assessment platform"
 requires-python = ">=3.11"
