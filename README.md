@@ -44,6 +44,9 @@ pgvector, Docker, uv
   true/false answers are scored by exact match; only written answers use AI, sent
   together to save quota. Failed scoring can be retried and keeps finished points,
   and scoring cut short by a restart resumes at startup.
+- **Several correct options.** Participants select all that apply. Each correct
+  option earns a share of the points and each wrong one takes a share away, never
+  below zero, so selecting everything does not pay off.
 - **Shuffled questions.** Questions are grouped by points, lowest first, and
   shuffled within each group. The order differs between participants but stays
   fixed for each attempt, with nothing extra to store.
@@ -114,7 +117,7 @@ sequenceDiagram
     A->>D: Set status to grading
     A-->>P: Returns at once
     Note over A,Q: In the background
-    A->>A: Score choices by exact match
+    A->>A: Score choices without AI
     A->>Q: Written answers, in batches
     Q-->>A: Points and feedback
     A->>D: Save scores, set status to graded

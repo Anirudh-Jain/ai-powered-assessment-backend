@@ -16,6 +16,11 @@ from src.models import (
     User,
 )
 from src.models.submission import AWAY, GRADED, PASTE
+from src.schemas.questions import dump_selection
+from src.services.grading import grade_without_ai
+
+_ESCAPE = "Escaping user text before showing it"
+_CSP = "A Content-Security-Policy header"
 
 NO_PASSWORD = "!"  # not a valid bcrypt hash, so password login always fails
 
@@ -61,6 +66,13 @@ _QUESTIONS = [
         "marks": 2,
     },
     {
+        "question_type": "multiple_select",
+        "question_text": "Which of these help prevent cross-site scripting?",
+        "options": [_ESCAPE, "Longer passwords", _CSP, "A faster server"],
+        "correct_answer": dump_selection([_ESCAPE, _CSP]),
+        "marks": 2,
+    },
+    {
         "question_type": "short_answer",
         "question_text": (
             "What is the difference between authentication and authorization?"
@@ -98,16 +110,16 @@ _WEAK = (
 
 # (name, answers to the choice questions in order, written answer), newest first
 _OTHER_PARTICIPANTS = [
-    ("Sample Participant", ["201", "False", "True", "<a>", "Page scripts reading it"], _PARTIAL),
-    ("Sample Participant 2", ["201", "True", "True", "<a>", "Page scripts reading it"], _FULL),
-    ("Sample Participant 3", ["200", "True", "True", "<a>", "It expiring"], _PARTIAL),
-    ("Sample Participant 4", ["201", "True", "True", "<a>", "The server reading it"], _FULL),
-    ("Sample Participant 5", ["200", "False", "True", "<link>", "Page scripts reading it"], _WEAK),
-    ("Sample Participant 6", ["200", "True", "True", "<a>", "It being sent over HTTPS"], _FULL),
+    ("Sample Participant", ["201", "False", "True", "<a>", "Page scripts reading it", [_ESCAPE]], _PARTIAL),
+    ("Sample Participant 2", ["201", "True", "True", "<a>", "Page scripts reading it", [_ESCAPE, _CSP]], _FULL),
+    ("Sample Participant 3", ["200", "True", "True", "<a>", "It expiring", [_CSP, "Longer passwords"]], _PARTIAL),
+    ("Sample Participant 4", ["201", "True", "True", "<a>", "The server reading it", [_ESCAPE, _CSP]], _FULL),
+    ("Sample Participant 5", ["200", "False", "True", "<link>", "Page scripts reading it", ["Longer passwords"]], _WEAK),
+    ("Sample Participant 6", ["200", "True", "True", "<a>", "It being sent over HTTPS", [_ESCAPE]], _FULL),
 ]  # fmt: skip
 
 # The second sample attempt, as (kind, amount, question, minutes before submitting).
-_ACTIVITY = [(AWAY, 14, 4, 6), (AWAY, 48, 6, 3), (PASTE, len(_FULL[0]), 6, 2)]
+_ACTIVITY = [(AWAY, 14, 4, 6), (AWAY, 48, 7, 3), (PASTE, len(_FULL[0]), 7, 2)]
 
 
 # Saved without embeddings, so a demo costs no AI quota: every passage fits in one
@@ -173,20 +185,17 @@ def _demo_user(role: str, name: str, workspace_id: str) -> User:
 
 
 def _graded_answers(
-    questions: list[Question], choices: list[str], written: tuple[str, int, str]
+    questions: list[Question],
+    choices: list[str | list[str]],
+    written: tuple[str, int, str],
 ) -> list[SubmissionAnswer]:
     *choice_questions, written_question = questions
     answers = []
     for question, choice in zip(choice_questions, choices, strict=True):
-        correct = choice == question.correct_answer
-        answers.append(
-            SubmissionAnswer(
-                question=question,
-                answer=choice,
-                marks_obtained=question.marks if correct else 0,
-                feedback="Correct." if correct else "Incorrect.",
-            )
-        )
+        text = choice if isinstance(choice, str) else dump_selection(choice)
+        answer = SubmissionAnswer(question=question, answer=text)
+        grade_without_ai(answer)
+        answers.append(answer)
     answer, marks, feedback = written
     answers.append(
         SubmissionAnswer(

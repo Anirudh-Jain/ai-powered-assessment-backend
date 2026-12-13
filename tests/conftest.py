@@ -113,6 +113,13 @@ CHOICE = {
     "correct_answer": "42",
     "marks": 2,
 }
+SELECT = {
+    "question_text": "Which numbers are even?",
+    "question_type": "multiple_select",
+    "options": ["1", "2", "3", "4"],
+    "correct_answer": '["2", "4"]',
+    "marks": 3,
+}
 WRITTEN = {
     "question_text": "Define a variable.",
     "question_type": "short_answer",

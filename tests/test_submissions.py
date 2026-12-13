@@ -6,7 +6,7 @@ from sqlalchemy import update
 from src.models import Submission
 from src.models.submission import GRADING
 from src.services import ai, grading
-from tests.conftest import CHOICE, WRITTEN
+from tests.conftest import CHOICE, SELECT, WRITTEN
 
 
 def start(student, exam):
@@ -283,3 +283,30 @@ def test_options_are_shuffled_per_participant(sign_up, make_exam):
         assert shown[2] == ["True", "False"]
         orders.add(tuple(shown[8]))
     assert len(orders) == 3
+
+
+@pytest.mark.parametrize(
+    ("chosen", "marks", "feedback"),
+    [
+        ('["4", "2"]', 3, "Correct."),
+        ('["2"]', 1.5, "You selected 1 of 2 correct options and 0 wrong."),
+        ('["2", "4", "1"]', 1.5, "You selected 2 of 2 correct options and 1 wrong."),
+        ('["1", "2", "3", "4"]', 0, "You selected 2 of 2 correct options and 2 wrong."),
+        ('["2", "2"]', 1.5, "You selected 1 of 2 correct options and 0 wrong."),
+        ('["1"]', 0, "You selected 0 of 2 correct options and 1 wrong."),
+        ("[]", 0, "No answer was given."),
+        ("", 0, "No answer was given."),
+        ("not a list", 0, "No answer was given."),
+    ],
+)
+def test_several_correct_options(
+    student, make_exam, fake_grader, chosen, marks, feedback
+):
+    attempt = start(student, make_exam(SELECT))
+    path = f"/submissions/{attempt['id']}"
+    student("POST", f"{path}/submit", json=answers(attempt, chosen))
+    result = student("GET", path)
+    assert result["status"] == "graded"
+    [item] = result["items"]
+    assert (item["marks_obtained"], item["feedback"]) == (marks, feedback)
+    assert fake_grader.calls == []

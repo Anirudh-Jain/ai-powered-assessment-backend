@@ -89,11 +89,11 @@ def test_demo_workspaces_are_isolated(anonymous, student):
 
     samples = anonymous("GET", "/submissions", **bearer(first, "teacher"))
     assert {sample["status"] for sample in samples} == {"graded"}
-    assert [sample["final_score"] for sample in samples] == [8, 11, 5, 9, 3, 7]
+    assert [sample["final_score"] for sample in samples] == [9, 13, 5, 11, 3, 8]
     stats = anonymous(
         "GET", f"/exams/{exam['id']}/questions/stats", **bearer(first, "teacher")
     )
-    assert len(stats) == 6
+    assert len(stats) == 7
 
     [source] = anonymous("GET", "/sources", **bearer(first, "teacher"))
     assert (source["title"], source["passage_count"]) == ("Web Security Basics", 5)
