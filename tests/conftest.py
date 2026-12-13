@@ -9,6 +9,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
 )
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-characters"
 os.environ["AI_API_KEY"] = ""
+os.environ["EMBEDDING_API_KEY"] = ""
 
 import pytest
 from alembic import command
@@ -41,6 +42,7 @@ def clean_state(migrated_database):
         rate_limit.registrations,
         rate_limit.demo_sessions,
         rate_limit.question_generation,
+        rate_limit.source_reads,
     ):
         limiter.reset()
 

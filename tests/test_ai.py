@@ -195,3 +195,29 @@ def test_answers_are_batched_by_size():
     assert ai.batch_answers([]) == []
     assert ai.batch_answers([answer(), answer()]) == [[0, 1]]
     assert ai.batch_answers([long, long, answer()]) == [[0], [1, 2]]
+
+
+def test_generation_from_passages(provider):
+    def sourced(text, passage_number):
+        return {**question(text), "passage_number": passage_number}
+
+    provider.replies = [
+        {"questions": [sourced("A?", 2), sourced("B?", 3), sourced("C?", 0)]},
+        {"questions": []},
+    ]
+    [result] = generate(count=3, passages=["First.", "Second."])
+    assert (result.question_text, result.passage_number) == ("A?", 2)
+
+    system, user = (message["content"] for message in provider.requests[0]["messages"])
+    assert "only on the numbered passages" in system
+    assert json.loads(user)["passages"] == [
+        {"passage_number": 1, "text": "First."},
+        {"passage_number": 2, "text": "Second."},
+    ]
+
+
+def test_uncovered_topic_is_reported(provider):
+    provider.replies = [{"questions": []}]
+    with pytest.raises(ai.AIProviderError, match="do not cover") as error:
+        generate(passages=["Unrelated."])
+    assert error.value.status_code == 422

@@ -22,6 +22,8 @@ def test_migrations_upgrade_and_downgrade(tmp_path, monkeypatch):
         "questions",
         "submissions",
         "submission_answers",
+        "sources",
+        "passages",
         "alembic_version",
     } <= set(inspect(engine).get_table_names())
 

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routers import auth, exams, health, questions, submissions
+from src.api.routers import auth, exams, health, questions, sources, submissions
 from src.config import settings
 from src.services.grading import resume_interrupted_grading
 
@@ -33,4 +33,5 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(exams.router)
 app.include_router(questions.router)
+app.include_router(sources.router)
 app.include_router(submissions.router)

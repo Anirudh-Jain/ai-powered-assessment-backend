@@ -5,7 +5,15 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from src.models import Exam, Question, Submission, SubmissionAnswer, User
+from src.models import (
+    Exam,
+    Passage,
+    Question,
+    Source,
+    Submission,
+    SubmissionAnswer,
+    User,
+)
 from src.models.submission import GRADED
 
 NO_PASSWORD = "!"  # not a valid bcrypt hash, so password login always fails
@@ -98,6 +106,58 @@ _OTHER_PARTICIPANTS = [
 ]  # fmt: skip
 
 
+# Saved without embeddings, so a demo costs no AI quota: every passage fits in one
+# request, which means search has nothing to choose between.
+_SAMPLE_SOURCE = [
+    (
+        "Passwords",
+        (
+            "Store passwords only as salted hashes made with a slow algorithm such as "
+            "bcrypt or Argon2. The salt is a random value kept beside each hash, so two "
+            "people with the same password still get different hashes. A slow algorithm "
+            "makes guessing expensive for an attacker who steals the database."
+        ),
+    ),
+    (
+        "Sessions and cookies",
+        (
+            "Keep the session token in a cookie marked httpOnly, so page scripts cannot "
+            "read it, and Secure, so it is only sent over HTTPS. SameSite=Lax stops "
+            "other sites from sending the cookie with form posts, which blocks most "
+            "cross-site request forgery. Give sessions an end time and cancel them when "
+            "a person logs out."
+        ),
+    ),
+    (
+        "Cross-site scripting",
+        (
+            "Cross-site scripting happens when text from a user is added to a page as "
+            "code. Escape text when it is displayed, not when it is saved, because the "
+            "right escaping depends on where it appears. A Content-Security-Policy "
+            "header is a second layer that limits which scripts may run."
+        ),
+    ),
+    (
+        "SQL injection",
+        (
+            "Never build a query by joining strings with user input. Parameterised "
+            "queries send the command and the values separately, so the database cannot "
+            "mistake a value for a command. Give the application's database account only "
+            "the permissions it needs, to limit the damage of a mistake."
+        ),
+    ),
+    (
+        "Access control",
+        (
+            "Check permissions on the server for every request. Hiding a button is not "
+            "protection, because anyone can call the API directly. Confirm both that the "
+            "person is signed in and that the record belongs to them. Answer with 404 "
+            "instead of 403 when even the existence of a record should stay private."
+        ),
+    ),
+]
+
+
 def _demo_user(role: str, name: str, workspace_id: str) -> User:
     return User(
         email=f"demo-{uuid4().hex[:12]}@example.com",
@@ -156,6 +216,18 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
         questions=questions,
     )
     db.add_all([teacher, student, exam])
+    db.flush()  # gives the teacher an id
+    db.add(
+        Source(
+            owner_id=teacher.id,
+            title="Web Security Basics",
+            kind="text",
+            passages=[
+                Passage(position=position, location=heading, text=text)
+                for position, (heading, text) in enumerate(_SAMPLE_SOURCE, start=1)
+            ],
+        )
+    )
     for index, (name, choices, written) in enumerate(_OTHER_PARTICIPANTS):
         submitted_at = now - timedelta(minutes=20 * index)
         answers = _graded_answers(questions, choices, written)
