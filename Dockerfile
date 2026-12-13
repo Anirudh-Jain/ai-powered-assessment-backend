@@ -37,4 +37,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
 	CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.getenv('PORT', '8000')}/health\", timeout=2)"]
 
 # Migrations run here because free hosting plans have no separate release step.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "alembic upgrade head && exec fastapi run --entrypoint src.main:app"]

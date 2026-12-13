@@ -1,43 +1,6 @@
-# Docker ignore file
-node_modules/
-.npm
-.eslintcache
-dist/
-build/
-.env.local
-.env.*.local
-.env
-.DS_Store
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-.venv
+.env*
+.git/
+.venv/
+**/__pycache__/
 .pytest_cache/
-.tox/
-*.egg-info/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Git
-.git
-.gitignore
-
-# Tests
-coverage/
-.coverage
-htmlcov/
-
-# Logs
-*.log
-logs/
+.ruff_cache/
