@@ -41,9 +41,66 @@ def read_web_page(html: bytes) -> tuple[str | None, list[Section]]:
     """Return the page title and its main text, without menus and footers."""
     import trafilatura
 
-    page = trafilatura.bare_extraction(html, with_metadata=True)
-    text = trafilatura.extract(html, output_format="markdown", include_comments=False)
-    return (page.title if page else None), read_markdown(text or "")
+    page = trafilatura.bare_extraction(
+        html,
+        with_metadata=True,
+        include_comments=False,
+        # The "[edit]" links and footnote numbers on Wikipedia and similar sites.
+        prune_xpath=[
+            "//*[contains(@class, 'mw-editsection')]",
+            "//sup[contains(@class, 'reference')]",
+        ],
+    )
+    if page is None:
+        return None, []
+    sections = []
+    heading = None
+    blocks: list[str] = []
+    for element in page.body:
+        if element.tag == "head":
+            sections.append(Section("\n\n".join(blocks), heading))
+            heading, blocks = _one_line(element) or None, []
+        else:
+            blocks.append(_read_block(element))
+        blocks.append((element.tail or "").strip())
+    return page.title, [*sections, Section("\n\n".join(blocks), heading)]
+
+
+def _read_block(element) -> str:
+    if element.tag == "list":
+        return "\n".join(_list_lines(element))
+    if element.tag == "table":
+        rows = ([_one_line(cell) for cell in row] for row in element.iter("row"))
+        return "\n".join(" | ".join(row) for row in rows if any(row))
+    if element.tag in ("code", "quote"):
+        return _raw_text(element)  # line breaks matter here
+    return _one_line(element)
+
+
+def _list_lines(element) -> list[str]:
+    lines = []
+    for number, item in enumerate(element.iterchildren("item"), start=1):
+        marker = f"{number}." if element.get("rend") == "ol" else "-"
+        lines.append(f"{marker} {_one_line(item)}")
+        for nested in item.iterchildren("list"):
+            lines += _list_lines(nested)
+    return lines
+
+
+def _one_line(element) -> str:
+    return " ".join(_raw_text(element).split())
+
+
+def _raw_text(element) -> str:
+    """All text inside, except nested lists, which get lines of their own."""
+    pieces = [element.text or ""]
+    for child in element:
+        if child.tag != "list":
+            pieces.append(_raw_text(child))
+        if child.tag in ("p", "lb", "list", "quote"):
+            pieces.append("\n")
+        pieces.append(child.tail or "")
+    return "".join(pieces)
 
 
 def read_markdown(text: str) -> list[Section]:
