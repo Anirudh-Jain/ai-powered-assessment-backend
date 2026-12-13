@@ -8,7 +8,7 @@ answers are scored automatically with feedback.
 when idle, so the first visit can take about a minute.
 
 The web app lives in a separate repository,
-[ai-powered-assessment-frontend](https://github.com/Anirudh-Jain/ai-powered-assessment-frontend).
+[assenzo-web](https://github.com/Anirudh-Jain/assenzo-web).
 
 ```mermaid
 flowchart LR
