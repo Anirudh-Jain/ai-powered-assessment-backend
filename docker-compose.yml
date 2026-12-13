@@ -15,12 +15,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - assessment-network
 
   backend:
-    build:
-      context: .
+    build: .
     ports:
       - "8000:8000"
     environment:
@@ -43,14 +40,9 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
-    networks:
-      - assessment-network
 
   frontend:
-    build:
-      context: ../ai-powered-assessment-frontend
-      dockerfile: Dockerfile
-    container_name: ai-assessment-frontend
+    build: ../ai-powered-assessment-frontend
     ports:
       - "3000:3000"
     environment:
@@ -58,12 +50,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    networks:
-      - assessment-network
 
 volumes:
   postgres_data:
-
-networks:
-  assessment-network:
-    driver: bridge
