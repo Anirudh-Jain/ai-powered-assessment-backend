@@ -95,5 +95,8 @@ def test_demo_workspaces_are_isolated(anonymous, student):
     )
     assert len(stats) == 6
 
+    [source] = anonymous("GET", "/sources", **bearer(first, "teacher"))
+    assert (source["title"], source["passage_count"]) == ("Web Security Basics", 5)
+
     login = {"email": first["teacher"]["user"]["email"], "password": "!"}
     anonymous("POST", "/auth/login", 401, json=login)
