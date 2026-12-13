@@ -8,7 +8,7 @@ from sqlalchemy import engine_from_config, pool
 
 from src.db.base import Base
 from src.db.url import normalize_database_url
-from src.models import Exam, Question, Submission, SubmissionAnswer, User  # noqa: F401
+from src.models import User  # noqa: F401  (importing the package registers all)
 
 config = context.config
 

@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -32,6 +32,7 @@ services:
       AI_MODEL: ${AI_MODEL:-openai/gpt-oss-20b}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-60000}
       AI_REASONING_EFFORT: ${AI_REASONING_EFFORT-low}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       postgres:

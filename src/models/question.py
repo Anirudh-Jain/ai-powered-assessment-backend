@@ -40,6 +40,11 @@ class Question(Base):
     correct_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     marks: Mapped[int] = mapped_column(Integer)
     question_order: Mapped[int] = mapped_column(Integer)
+    # The passage an AI question was written from: title, location, url and text.
+    # A copy, so it still explains the question after the source is deleted.
+    citation: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
     exam: Mapped["Exam"] = relationship(back_populates="questions")
     answers: Mapped[list["SubmissionAnswer"]] = relationship(back_populates="question")
