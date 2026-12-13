@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from src.db.session import get_session_factory
 from src.models import Submission, SubmissionAnswer
 from src.models.submission import GRADED, GRADING, GRADING_FAILED
-from src.schemas.questions import OBJECTIVE_TYPES
+from src.schemas.questions import OBJECTIVE_TYPES, parse_selection
 from src.services import ai
 
 logger = logging.getLogger(__name__)
@@ -22,10 +22,32 @@ def _set_marks(answer: SubmissionAnswer, marks: float, feedback: str) -> None:
     answer.graded_at = datetime.now(UTC)
 
 
-def _grade_without_ai(answer: SubmissionAnswer) -> bool:
+def _grade_selection(answer: SubmissionAnswer) -> None:
+    """Give a share of the marks per correct option and take one per wrong option.
+
+    Without the deduction, selecting every option would earn full marks.
+    """
+    question = answer.question
+    correct = set(parse_selection(question.correct_answer))
+    chosen = set(parse_selection(answer.answer))
+    if not chosen:
+        _set_marks(answer, 0, "No answer was given.")
+    elif chosen == correct:
+        _set_marks(answer, question.marks, "Correct.")
+    else:
+        right, wrong = len(chosen & correct), len(chosen - correct)
+        marks = round(question.marks * max(0, right - wrong) / len(correct), 2)
+        feedback = f"You selected {right} of {len(correct)} correct options"
+        _set_marks(answer, marks, f"{feedback} and {wrong} wrong.")
+
+
+def grade_without_ai(answer: SubmissionAnswer) -> bool:
+    """Grade an empty or objective answer. Returns False if it needs the AI."""
     question = answer.question
     if not answer.answer.strip():
         _set_marks(answer, 0, "No answer was given.")
+    elif question.question_type == "multiple_select":
+        _grade_selection(answer)
     elif question.question_type in OBJECTIVE_TYPES:
         if answer.answer == question.correct_answer:
             _set_marks(answer, question.marks, "Correct.")
@@ -50,7 +72,7 @@ def _grade(db: Session, submission: Submission) -> None:
     pending = [
         answer
         for answer in submission.answers
-        if answer.marks_obtained is None and not _grade_without_ai(answer)
+        if answer.marks_obtained is None and not grade_without_ai(answer)
     ]
     to_grade = [
         ai.AnswerToGrade(

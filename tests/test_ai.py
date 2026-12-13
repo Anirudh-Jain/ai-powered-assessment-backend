@@ -221,3 +221,20 @@ def test_uncovered_topic_is_reported(provider):
     with pytest.raises(ai.AIProviderError, match="do not cover") as error:
         generate(passages=["Unrelated."])
     assert error.value.status_code == 422
+
+
+def test_several_correct_options(provider):
+    options = ("1", "Two", "3", "4")
+    provider.replies = [
+        {
+            "questions": [
+                question("Good", options, "4\n two "),
+                question("One correct", options, "Two"),
+                question("All correct", options, "1\nTwo\n3\n4"),
+                question("Unknown", options, "Two\n9"),
+            ]
+        },
+        {"questions": []},
+    ]
+    [result] = generate(4, question_type="multiple_select")
+    assert result.correct_answer == '["Two", "4"]'

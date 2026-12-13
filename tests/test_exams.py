@@ -1,7 +1,7 @@
 import pytest
 
 from src.services import ai, rate_limit
-from tests.conftest import CHOICE, EXAM, WRITTEN
+from tests.conftest import CHOICE, EXAM, SELECT, WRITTEN
 
 MISSING = "00000000-0000-0000-0000-000000000000"
 
@@ -165,3 +165,12 @@ def test_generation_errors_and_limits(teacher, make_exam, monkeypatch):
     for _ in range(rate_limit.question_generation.limit - 1):
         teacher("POST", path, 503, json=GENERATE)
     teacher("POST", path, 429, json=GENERATE)
+
+
+def test_several_correct_options_are_checked(teacher, make_exam):
+    exam = make_exam(publish=False)
+    path = f"/exams/{exam['id']}/questions"
+    saved = teacher("POST", path, 201, json=SELECT | {"correct_answer": '["4", "2"]'})
+    assert saved["correct_answer"] == '["2", "4"]'  # in the order of the options
+    for wrong in ("2", "[]", '["5"]', '["2", "5"]', "{}", "[2]"):
+        teacher("POST", path, 422, json=SELECT | {"correct_answer": wrong})

@@ -188,7 +188,7 @@ def questions_in_order(submission: Submission) -> list[Question]:
 def options_in_order(submission: Submission, question: Question) -> list[str] | None:
     """Multiple-choice options, shuffled for each student unless order matters."""
     options = question.options
-    if question.question_type != "multiple_choice" or not options:
+    if question.question_type == "true_false" or not options:
         return options
     if any(_FIXED_ORDER.search(option) for option in options):
         return options

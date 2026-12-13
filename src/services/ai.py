@@ -9,6 +9,7 @@ import openai
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.config import settings
+from src.schemas.questions import dump_selection
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +157,12 @@ _TYPE_RULES = {
         "Give exactly 4 distinct options. correct_answer must be copied exactly from "
         "the options. Do not prefix options with letters or numbers."
     ),
+    "multiple_select": (
+        "Give exactly 5 distinct options, of which 2 or 3 are correct and the others "
+        "clearly wrong. Word the question so that several answers are expected. "
+        "correct_answer must list only the correct options, copied exactly, one per "
+        "line. Do not prefix options with letters or numbers."
+    ),
     "true_false": (
         'Write a statement. options must be ["True", "False"] and correct_answer '
         'must be "True" or "False".'
@@ -193,15 +200,23 @@ def _clean_question(
     options: list[str] = []
     if question_type == "true_false":
         options = ["True", "False"]
-    elif question_type == "multiple_choice":
+    elif question_type in ("multiple_choice", "multiple_select"):
         options = [option.strip() for option in question.options if option.strip()]
         if len(options) < 2 or len({o.casefold() for o in options}) != len(options):
             return None
     if options:
         by_key = {option.casefold(): option for option in options}
-        if answer.casefold() not in by_key:
+        several = question_type == "multiple_select"
+        lines = answer.splitlines() if several else [answer]
+        keys = {line.strip().casefold() for line in lines if line.strip()}
+        if not keys <= by_key.keys():
             return None
-        answer = by_key[answer.casefold()]
+        if several:
+            if not 2 <= len(keys) < len(options):
+                return None
+            answer = dump_selection([by_key[key] for key in by_key if key in keys])
+        else:
+            answer = by_key[answer.casefold()]
 
     return question.model_copy(
         update={"question_text": text, "options": options, "correct_answer": answer}
