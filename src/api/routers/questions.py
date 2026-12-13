@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import DbSession, Teacher
 from src.api.routers.exams import get_visible_exam, lock_draft_exam
-from src.models import Exam, Question, Submission, SubmissionAnswer, User
+from src.models import Exam, Question, Source, Submission, SubmissionAnswer, User
 from src.models.submission import GRADED
 from src.schemas.common import Id
 from src.schemas.questions import (
@@ -13,7 +13,7 @@ from src.schemas.questions import (
     QuestionStats,
     QuestionWrite,
 )
-from src.services import ai, rate_limit
+from src.services import ai, rate_limit, search
 
 router = APIRouter(prefix="/exams/{exam_id}/questions", tags=["questions"])
 
@@ -36,6 +36,30 @@ def _draft_question(
         if question.id == question_id:
             return question
     raise HTTPException(404, "Question not found")
+
+
+def _find_material(
+    db: Session, teacher: User, source_ids: list[str], topic: str
+) -> list[dict]:
+    """Return the passages to write from, in the form saved as a citation."""
+    owned = select(Source).where(
+        Source.id.in_(source_ids), Source.owner_id == teacher.id
+    )
+    sources = {source.id: source for source in db.scalars(owned)}
+    if len(sources) != len(set(source_ids)):
+        raise HTTPException(404, "Source not found")
+    passages = search.find_passages(db, list(sources), topic)
+    if not passages:
+        raise HTTPException(422, ai.NOT_COVERED)
+    return [
+        {
+            "title": sources[passage.source_id].title,
+            "location": passage.location,
+            "url": sources[passage.source_id].url,
+            "text": passage.text,
+        }
+        for passage in passages
+    ]
 
 
 @router.get("", response_model=list[QuestionOut])
@@ -84,9 +108,15 @@ def generate_questions(
     exam = lock_draft_exam(db, teacher, exam_id)
     _next_order(exam, params.num_questions)
     existing = [question.question_text for question in exam.questions]
-    db.commit()  # release the lock and connection during the AI call
+    db.commit()  # release the lock
 
     rate_limit.question_generation.hit(teacher.id)
+    material = (
+        _find_material(db, teacher, params.source_ids, params.topic)
+        if params.source_ids
+        else []
+    )
+    db.commit()  # release the connection during the AI call
     try:
         generated = ai.generate_questions(
             topic=params.topic,
@@ -94,6 +124,7 @@ def generate_questions(
             question_type=params.question_type,
             difficulty=params.difficulty,
             existing=existing,
+            passages=[passage["text"] for passage in material],
         )
     except ai.AIProviderError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
@@ -108,6 +139,7 @@ def generate_questions(
             correct_answer=item.correct_answer,
             marks=params.marks,
             question_order=order,
+            citation=material[item.passage_number - 1] if material else None,
         )
         for order, item in enumerate(generated, start=first_order)
     ]

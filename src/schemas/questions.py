@@ -8,6 +8,8 @@ from pydantic import (
     model_validator,
 )
 
+from src.schemas.common import Id
+
 QuestionType = Literal["multiple_choice", "true_false", "short_answer", "essay"]
 OBJECTIVE_TYPES = {"multiple_choice", "true_false"}
 
@@ -42,6 +44,15 @@ class QuestionWrite(BaseModel):
         return self
 
 
+class Citation(BaseModel):
+    """The passage a question was written from."""
+
+    title: str
+    location: str | None
+    url: str | None
+    text: str
+
+
 class QuestionOut(BaseModel):
     """Teacher view. Never return this to a student: it holds the answer key."""
 
@@ -55,6 +66,7 @@ class QuestionOut(BaseModel):
     correct_answer: str | None
     marks: int
     question_order: int
+    citation: Citation | None
 
 
 class QuestionStats(BaseModel):
@@ -73,3 +85,5 @@ class QuestionGenerateRequest(BaseModel):
     question_type: QuestionType
     difficulty: Literal["easy", "medium", "hard"]
     marks: int = Field(default=1, ge=1, le=100)
+    # Write questions from these instead of from general knowledge.
+    source_ids: list[Id] = Field(default=[], max_length=20)
