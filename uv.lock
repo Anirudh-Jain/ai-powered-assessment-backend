@@ -20,7 +20,7 @@ wheels = [
 ]
 
 [[package]]
-name = "ai-powered-assessment-backend"
+name = "assenzo-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
