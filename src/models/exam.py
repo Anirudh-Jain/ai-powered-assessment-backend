@@ -44,6 +44,13 @@ class Exam(Base):
     is_published: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
+    # Participants are told about both settings before they start.
+    record_activity: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    block_paste: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

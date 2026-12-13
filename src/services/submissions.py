@@ -8,15 +8,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.config import settings
-from src.models import Exam, Question, Submission, SubmissionAnswer, User
-from src.models.submission import GRADED, GRADING, IN_PROGRESS
+from src.models import (
+    ActivityEvent,
+    Exam,
+    Question,
+    Submission,
+    SubmissionAnswer,
+    User,
+)
+from src.models.submission import AWAY, GRADED, GRADING, IN_PROGRESS
 from src.schemas.submissions import (
+    ActivityIn,
+    ActivityOut,
     AnswerIn,
     SubmissionDetail,
     SubmissionItem,
     SubmissionSummary,
 )
 from src.services.grading import grade_submission
+
+MAX_ACTIVITY_EVENTS = 200
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -60,6 +71,34 @@ def store_answers(submission: Submission, answers: list[AnswerIn]) -> None:
             saved[item.question_id] = SubmissionAnswer(question_id=item.question_id)
             submission.answers.append(saved[item.question_id])
         saved[item.question_id].answer = item.answer
+
+
+def store_activity(submission: Submission, reports: list[ActivityIn]) -> None:
+    """Keep what the browser reported, if this exam records activity.
+
+    An absence is reported once when it starts and again when it ends, so a known
+    id updates its event.
+    """
+    if not submission.exam.record_activity:
+        return
+    now = datetime.now(UTC)
+    elapsed = max(0, int((now - _as_utc(submission.started_at)).total_seconds()))
+    question_ids = {question.id for question in submission.exam.questions}
+    saved = {event.id: event for event in submission.activity}
+    for report in reports:
+        amount = min(report.amount, elapsed) if report.kind == AWAY else report.amount
+        if report.id in saved:
+            saved[report.id].amount = max(saved[report.id].amount, amount)
+        elif len(saved) < MAX_ACTIVITY_EVENTS:
+            known = report.question_id in question_ids
+            saved[report.id] = ActivityEvent(
+                id=report.id,
+                kind=report.kind,
+                amount=amount,
+                question_id=report.question_id if known else None,
+                recorded_at=now,
+            )
+            submission.activity.append(saved[report.id])
 
 
 def submit(db: Session, submission: Submission, background: BackgroundTasks) -> None:
@@ -161,6 +200,15 @@ def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
     if submission.status == IN_PROGRESS:
         seconds = (deadline(submission) - datetime.now(UTC)).total_seconds()
         remaining = max(0, int(seconds))
+    exam = submission.exam
+    activity = None
+    if viewer.role == "teacher" and exam.record_activity:
+        activity = [ActivityOut.model_validate(event) for event in submission.activity]
     return SubmissionDetail(
-        **_summary_fields(submission), seconds_remaining=remaining, items=items
+        **_summary_fields(submission),
+        seconds_remaining=remaining,
+        record_activity=exam.record_activity,
+        block_paste=exam.block_paste,
+        activity=activity,
+        items=items,
     )

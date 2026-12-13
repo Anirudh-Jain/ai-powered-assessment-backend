@@ -22,6 +22,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path, monkeypatch):
         "questions",
         "submissions",
         "submission_answers",
+        "activity_events",
         "sources",
         "passages",
         "alembic_version",

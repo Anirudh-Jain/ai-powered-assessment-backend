@@ -11,6 +11,8 @@ class ExamWrite(BaseModel):
     description: str = Field(default="", max_length=5000)
     duration_minutes: int = Field(ge=1, le=600)
     pass_percentage: float = Field(ge=0, le=100)
+    record_activity: bool = False
+    block_paste: bool = False
 
 
 class ExamOut(BaseModel):
@@ -20,6 +22,8 @@ class ExamOut(BaseModel):
     duration_minutes: int
     pass_percentage: float
     is_published: bool
+    record_activity: bool
+    block_paste: bool
     created_at: datetime
     teacher_name: str
     question_count: int
