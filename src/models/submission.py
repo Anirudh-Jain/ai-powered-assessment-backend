@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -27,6 +28,9 @@ IN_PROGRESS = "in_progress"
 GRADING = "grading"
 GRADED = "graded"
 GRADING_FAILED = "grading_failed"
+
+AWAY = "away"
+PASTE = "paste"
 
 
 class Submission(Base):
@@ -68,6 +72,11 @@ class Submission(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    activity: Mapped[list["ActivityEvent"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ActivityEvent.recorded_at",
+    )
 
 
 class SubmissionAnswer(Base):
@@ -102,3 +111,33 @@ class SubmissionAnswer(Base):
 
     submission: Mapped["Submission"] = relationship(back_populates="answers")
     question: Mapped["Question"] = relationship(back_populates="answers")
+
+
+class ActivityEvent(Base):
+    """Something that may be worth a look when reviewing an attempt.
+
+    The participant's browser reports these, so they are hints and never proof.
+    """
+
+    __tablename__ = "activity_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('away', 'paste')", name="ck_activity_kind"),
+        CheckConstraint("amount >= 0", name="ck_activity_amount_nonnegative"),
+    )
+
+    submission_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False),
+        ForeignKey("submissions.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    # Chosen by the browser, so a repeated or updated report changes one row.
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    # Seconds away, or characters pasted.
+    amount: Mapped[int] = mapped_column(Integer)
+    question_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False),
+        ForeignKey("questions.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

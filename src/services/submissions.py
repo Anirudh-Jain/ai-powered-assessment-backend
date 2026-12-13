@@ -1,5 +1,6 @@
 """Exam attempts: deadlines, saving answers and submitting."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
@@ -8,15 +9,31 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.config import settings
-from src.models import Exam, Question, Submission, SubmissionAnswer, User
-from src.models.submission import GRADED, GRADING, IN_PROGRESS
+from src.models import (
+    ActivityEvent,
+    Exam,
+    Question,
+    Submission,
+    SubmissionAnswer,
+    User,
+)
+from src.models.submission import AWAY, GRADED, GRADING, IN_PROGRESS
 from src.schemas.submissions import (
+    ActivityIn,
+    ActivityOut,
     AnswerIn,
     SubmissionDetail,
     SubmissionItem,
     SubmissionSummary,
 )
 from src.services.grading import grade_submission
+
+MAX_ACTIVITY_EVENTS = 200
+# Options that only make sense in their original order, such as "All of the above".
+_FIXED_ORDER = re.compile(
+    r"\b(above|below|both|neither|all of|none of|[a-d] (and|or|&) [a-d])\b",
+    re.IGNORECASE,
+)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -60,6 +77,34 @@ def store_answers(submission: Submission, answers: list[AnswerIn]) -> None:
             saved[item.question_id] = SubmissionAnswer(question_id=item.question_id)
             submission.answers.append(saved[item.question_id])
         saved[item.question_id].answer = item.answer
+
+
+def store_activity(submission: Submission, reports: list[ActivityIn]) -> None:
+    """Keep what the browser reported, if this exam records activity.
+
+    An absence is reported once when it starts and again when it ends, so a known
+    id updates its event.
+    """
+    if not submission.exam.record_activity:
+        return
+    now = datetime.now(UTC)
+    elapsed = max(0, int((now - _as_utc(submission.started_at)).total_seconds()))
+    question_ids = {question.id for question in submission.exam.questions}
+    saved = {event.id: event for event in submission.activity}
+    for report in reports:
+        amount = min(report.amount, elapsed) if report.kind == AWAY else report.amount
+        if report.id in saved:
+            saved[report.id].amount = max(saved[report.id].amount, amount)
+        elif len(saved) < MAX_ACTIVITY_EVENTS:
+            known = report.question_id in question_ids
+            saved[report.id] = ActivityEvent(
+                id=report.id,
+                kind=report.kind,
+                amount=amount,
+                question_id=report.question_id if known else None,
+                recorded_at=now,
+            )
+            submission.activity.append(saved[report.id])
 
 
 def submit(db: Session, submission: Submission, background: BackgroundTasks) -> None:
@@ -122,6 +167,11 @@ def to_summary(submission: Submission) -> SubmissionSummary:
     return SubmissionSummary(**_summary_fields(submission))
 
 
+def _shuffled(submission: Submission, *key: str) -> str:
+    """A sort key that looks random but is always the same for this attempt."""
+    return sha256(":".join((submission.id, *key)).encode()).hexdigest()
+
+
 def questions_in_order(submission: Submission) -> list[Question]:
     """The exam's questions from fewest to most marks, shuffled among equals.
 
@@ -130,10 +180,21 @@ def questions_in_order(submission: Submission) -> list[Question]:
     """
 
     def position(question: Question) -> tuple[int, str]:
-        key = f"{submission.id}:{question.id}"
-        return question.marks, sha256(key.encode()).hexdigest()
+        return question.marks, _shuffled(submission, question.id)
 
     return sorted(submission.exam.questions, key=position)
+
+
+def options_in_order(submission: Submission, question: Question) -> list[str] | None:
+    """Multiple-choice options, shuffled for each student unless order matters."""
+    options = question.options
+    if question.question_type != "multiple_choice" or not options:
+        return options
+    if any(_FIXED_ORDER.search(option) for option in options):
+        return options
+    return sorted(
+        options, key=lambda option: _shuffled(submission, question.id, option)
+    )
 
 
 def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
@@ -146,7 +207,7 @@ def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
             question_id=question.id,
             question_text=question.question_text,
             question_type=question.question_type,
-            options=question.options,
+            options=options_in_order(submission, question),
             marks=question.marks,
             answer=answer.answer if answer else "",
         )
@@ -161,6 +222,15 @@ def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
     if submission.status == IN_PROGRESS:
         seconds = (deadline(submission) - datetime.now(UTC)).total_seconds()
         remaining = max(0, int(seconds))
+    exam = submission.exam
+    activity = None
+    if viewer.role == "teacher" and exam.record_activity:
+        activity = [ActivityOut.model_validate(event) for event in submission.activity]
     return SubmissionDetail(
-        **_summary_fields(submission), seconds_remaining=remaining, items=items
+        **_summary_fields(submission),
+        seconds_remaining=remaining,
+        record_activity=exam.record_activity,
+        block_paste=exam.block_paste,
+        activity=activity,
+        items=items,
     )

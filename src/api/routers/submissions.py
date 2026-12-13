@@ -51,6 +51,7 @@ def _write_answers(
         raise HTTPException(409, "This assessment has already been submitted")
     if not service.is_expired(submission):
         service.store_answers(submission, data.answers)
+    service.store_activity(submission, data.activity)
     return submission
 
 

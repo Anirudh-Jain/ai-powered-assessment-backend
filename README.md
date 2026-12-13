@@ -50,6 +50,11 @@ pgvector, Docker, uv
 - **Server-enforced limits.** One timed attempt per participant, with autosave. Late
   answers are ignored, and abandoned attempts are closed with the answers saved so
   far. Row locks keep simultaneous saves and submits consistent.
+- **Signs of cheating, not verdicts.** If the creator turns it on, the browser
+  reports when a participant leaves the page or pastes long text, and the creator
+  sees it beside the answers. It never changes a score, because a browser can be
+  tampered with and a notification can look like an absence. Participants are told
+  before they start. Multiple-choice options are shuffled for everyone.
 - **Access control.** Creators only reach their own assessments. Participants never
   receive the answer key before their result is final.
 - **Demo workspaces.** `POST /auth/demo` creates a private creator, participant and
@@ -129,6 +134,7 @@ erDiagram
     exams ||--o{ submissions : has
     questions ||--o{ submission_answers : "answered in"
     submissions ||--o{ submission_answers : has
+    submissions ||--o{ activity_events : records
     sources ||--o{ passages : "split into"
 
     users {
@@ -143,6 +149,8 @@ erDiagram
         int duration_minutes
         decimal pass_percentage
         bool is_published
+        bool record_activity
+        bool block_paste
     }
     questions {
         uuid id PK
@@ -166,6 +174,13 @@ erDiagram
         string answer
         decimal marks_obtained
         string feedback
+    }
+    activity_events {
+        uuid submission_id PK, FK
+        uuid id PK
+        string kind "away or paste"
+        int amount "seconds or characters"
+        uuid question_id FK
     }
     sources {
         uuid id PK

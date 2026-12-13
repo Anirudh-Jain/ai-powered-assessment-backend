@@ -6,6 +6,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from src.models import (
+    ActivityEvent,
     Exam,
     Passage,
     Question,
@@ -14,7 +15,7 @@ from src.models import (
     SubmissionAnswer,
     User,
 )
-from src.models.submission import GRADED
+from src.models.submission import AWAY, GRADED, PASTE
 
 NO_PASSWORD = "!"  # not a valid bcrypt hash, so password login always fails
 
@@ -104,6 +105,9 @@ _OTHER_PARTICIPANTS = [
     ("Sample Participant 5", ["200", "False", "True", "<link>", "Page scripts reading it"], _WEAK),
     ("Sample Participant 6", ["200", "True", "True", "<a>", "It being sent over HTTPS"], _FULL),
 ]  # fmt: skip
+
+# The second sample attempt, as (kind, amount, question, minutes before submitting).
+_ACTIVITY = [(AWAY, 14, 4, 6), (AWAY, 48, 6, 3), (PASTE, len(_FULL[0]), 6, 2)]
 
 
 # Saved without embeddings, so a demo costs no AI quota: every passage fits in one
@@ -212,6 +216,7 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
         duration_minutes=15,
         pass_percentage=60,
         is_published=True,
+        record_activity=True,
         creator=teacher,
         questions=questions,
     )
@@ -233,6 +238,16 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
         answers = _graded_answers(questions, choices, written)
         for answer in answers:
             answer.graded_at = submitted_at
+        activity = [
+            ActivityEvent(
+                id=str(uuid4()),
+                kind=kind,
+                amount=amount,
+                question_id=questions[order - 1].id,
+                recorded_at=submitted_at - timedelta(minutes=minutes),
+            )
+            for kind, amount, order, minutes in (_ACTIVITY if index == 1 else [])
+        ]
         db.add(
             Submission(
                 student=_demo_user("student", name, workspace_id),
@@ -242,6 +257,7 @@ def create_demo_workspace(db: Session) -> tuple[User, User]:
                 status=GRADED,
                 final_score=sum(answer.marks_obtained for answer in answers),
                 answers=answers,
+                activity=activity,
             )
         )
     db.commit()
