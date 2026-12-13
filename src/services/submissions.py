@@ -1,5 +1,6 @@
 """Exam attempts: deadlines, saving answers and submitting."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
@@ -28,6 +29,11 @@ from src.schemas.submissions import (
 from src.services.grading import grade_submission
 
 MAX_ACTIVITY_EVENTS = 200
+# Options that only make sense in their original order, such as "All of the above".
+_FIXED_ORDER = re.compile(
+    r"\b(above|below|both|neither|all of|none of|[a-d] (and|or|&) [a-d])\b",
+    re.IGNORECASE,
+)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -161,6 +167,11 @@ def to_summary(submission: Submission) -> SubmissionSummary:
     return SubmissionSummary(**_summary_fields(submission))
 
 
+def _shuffled(submission: Submission, *key: str) -> str:
+    """A sort key that looks random but is always the same for this attempt."""
+    return sha256(":".join((submission.id, *key)).encode()).hexdigest()
+
+
 def questions_in_order(submission: Submission) -> list[Question]:
     """The exam's questions from fewest to most marks, shuffled among equals.
 
@@ -169,10 +180,21 @@ def questions_in_order(submission: Submission) -> list[Question]:
     """
 
     def position(question: Question) -> tuple[int, str]:
-        key = f"{submission.id}:{question.id}"
-        return question.marks, sha256(key.encode()).hexdigest()
+        return question.marks, _shuffled(submission, question.id)
 
     return sorted(submission.exam.questions, key=position)
+
+
+def options_in_order(submission: Submission, question: Question) -> list[str] | None:
+    """Multiple-choice options, shuffled for each student unless order matters."""
+    options = question.options
+    if question.question_type != "multiple_choice" or not options:
+        return options
+    if any(_FIXED_ORDER.search(option) for option in options):
+        return options
+    return sorted(
+        options, key=lambda option: _shuffled(submission, question.id, option)
+    )
 
 
 def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
@@ -185,7 +207,7 @@ def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
             question_id=question.id,
             question_text=question.question_text,
             question_type=question.question_type,
-            options=question.options,
+            options=options_in_order(submission, question),
             marks=question.marks,
             answer=answer.answer if answer else "",
         )

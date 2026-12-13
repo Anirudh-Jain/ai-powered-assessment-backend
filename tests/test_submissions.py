@@ -254,3 +254,32 @@ def test_interrupted_grading_resumes(student, make_exam, fake_grader, db):
 
     grading._grade_interrupted()
     assert student("GET", path)["final_score"] == 2.5
+
+
+def test_options_are_shuffled_per_participant(sign_up, make_exam):
+    options = [f"Option {number}" for number in range(8)]
+    exam = make_exam(
+        {**CHOICE, "options": options, "correct_answer": options[0]},
+        {
+            **CHOICE,
+            "options": ["One", "Two", "All of the above"],
+            "correct_answer": "One",
+        },
+        {
+            **CHOICE,
+            "question_type": "true_false",
+            "options": ["True", "False"],
+            "correct_answer": "True",
+        },
+    )
+    orders = set()
+    for name in ("one", "two", "three"):
+        student = sign_up(name, "student")
+        items = start(student, exam)["items"]
+        assert items == start(student, exam)["items"]  # stable when reopened
+        shown = {len(item["options"]): item["options"] for item in items}
+        assert sorted(shown[8]) == options
+        assert shown[3] == ["One", "Two", "All of the above"]
+        assert shown[2] == ["True", "False"]
+        orders.add(tuple(shown[8]))
+    assert len(orders) == 3

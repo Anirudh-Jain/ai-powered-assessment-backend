@@ -54,7 +54,7 @@ pgvector, Docker, uv
   reports when a participant leaves the page or pastes long text, and the creator
   sees it beside the answers. It never changes a score, because a browser can be
   tampered with and a notification can look like an absence. Participants are told
-  before they start.
+  before they start. Multiple-choice options are shuffled for everyone.
 - **Access control.** Creators only reach their own assessments. Participants never
   receive the answer key before their result is final.
 - **Demo workspaces.** `POST /auth/demo` creates a private creator, participant and
