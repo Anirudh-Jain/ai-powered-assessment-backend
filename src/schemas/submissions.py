@@ -7,7 +7,7 @@ from src.schemas.common import Id
 from src.schemas.questions import QuestionType
 
 SubmissionStatus = Literal["in_progress", "grading", "graded", "grading_failed"]
-ActivityKind = Literal["away", "paste"]
+ActivityKind = Literal["away", "paste", "full_screen_exit", "no_full_screen"]
 
 
 class AnswerIn(BaseModel):
@@ -64,7 +64,7 @@ class ActivityOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     kind: ActivityKind
-    # Seconds away, or characters pasted.
+    # Seconds away or out of full screen, or characters pasted.
     amount: int
     question_id: str | None
     recorded_at: datetime
@@ -75,6 +75,7 @@ class SubmissionDetail(SubmissionSummary):
     seconds_remaining: int | None
     record_activity: bool
     block_paste: bool
-    # Teachers only, and only if the exam records activity.
+    full_screen: bool
+    # Teachers only, and only if the exam records anything.
     activity: list[ActivityOut] | None = None
     items: list[SubmissionItem]

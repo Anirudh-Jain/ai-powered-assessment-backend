@@ -17,7 +17,15 @@ from src.models import (
     SubmissionAnswer,
     User,
 )
-from src.models.submission import AWAY, GRADED, GRADING, IN_PROGRESS
+from src.models.submission import (
+    AWAY,
+    FULL_SCREEN_EXIT,
+    GRADED,
+    GRADING,
+    IN_PROGRESS,
+    NO_FULL_SCREEN,
+    PASTE,
+)
 from src.schemas.submissions import (
     ActivityIn,
     ActivityOut,
@@ -79,20 +87,31 @@ def store_answers(submission: Submission, answers: list[AnswerIn]) -> None:
         saved[item.question_id].answer = item.answer
 
 
+def _recorded_kinds(exam: Exam) -> set[str]:
+    """The kinds of activity that participants were told about."""
+    kinds = set()
+    if exam.record_activity:
+        kinds |= {AWAY, PASTE}
+    if exam.full_screen:
+        kinds |= {FULL_SCREEN_EXIT, NO_FULL_SCREEN}
+    return kinds
+
+
 def store_activity(submission: Submission, reports: list[ActivityIn]) -> None:
-    """Keep what the browser reported, if this exam records activity.
+    """Keep what the browser reported, if this exam records it.
 
     An absence is reported once when it starts and again when it ends, so a known
     id updates its event.
     """
-    if not submission.exam.record_activity:
-        return
+    kinds = _recorded_kinds(submission.exam)
     now = datetime.now(UTC)
     elapsed = max(0, int((now - _as_utc(submission.started_at)).total_seconds()))
     question_ids = {question.id for question in submission.exam.questions}
     saved = {event.id: event for event in submission.activity}
     for report in reports:
-        amount = min(report.amount, elapsed) if report.kind == AWAY else report.amount
+        if report.kind not in kinds:
+            continue
+        amount = report.amount if report.kind == PASTE else min(report.amount, elapsed)
         if report.id in saved:
             saved[report.id].amount = max(saved[report.id].amount, amount)
         elif len(saved) < MAX_ACTIVITY_EVENTS:
@@ -224,13 +243,14 @@ def to_detail(submission: Submission, viewer: User) -> SubmissionDetail:
         remaining = max(0, int(seconds))
     exam = submission.exam
     activity = None
-    if viewer.role == "teacher" and exam.record_activity:
+    if viewer.role == "teacher" and _recorded_kinds(exam):
         activity = [ActivityOut.model_validate(event) for event in submission.activity]
     return SubmissionDetail(
         **_summary_fields(submission),
         seconds_remaining=remaining,
         record_activity=exam.record_activity,
         block_paste=exam.block_paste,
+        full_screen=exam.full_screen,
         activity=activity,
         items=items,
     )

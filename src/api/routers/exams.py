@@ -88,6 +88,7 @@ def _to_out(db: Session, user: User, exams: list[Exam]) -> list[ExamOut]:
                 is_published=exam.is_published,
                 record_activity=exam.record_activity,
                 block_paste=exam.block_paste,
+                full_screen=exam.full_screen,
                 created_at=exam.created_at,
                 teacher_name=exam.creator.full_name,
                 question_count=len(exam.questions),

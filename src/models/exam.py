@@ -44,11 +44,14 @@ class Exam(Base):
     is_published: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
-    # Participants are told about both settings before they start.
+    # Participants are told about these settings before they start.
     record_activity: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
     block_paste: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    full_screen: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
     created_at: Mapped[datetime] = mapped_column(

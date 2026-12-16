@@ -31,6 +31,8 @@ GRADING_FAILED = "grading_failed"
 
 AWAY = "away"
 PASTE = "paste"
+FULL_SCREEN_EXIT = "full_screen_exit"
+NO_FULL_SCREEN = "no_full_screen"  # the device does not support it
 
 
 class Submission(Base):
@@ -121,7 +123,10 @@ class ActivityEvent(Base):
 
     __tablename__ = "activity_events"
     __table_args__ = (
-        CheckConstraint("kind IN ('away', 'paste')", name="ck_activity_kind"),
+        CheckConstraint(
+            "kind IN ('away', 'paste', 'full_screen_exit', 'no_full_screen')",
+            name="ck_activity_kind",
+        ),
         CheckConstraint("amount >= 0", name="ck_activity_amount_nonnegative"),
     )
 
@@ -132,8 +137,8 @@ class ActivityEvent(Base):
     )
     # Chosen by the browser, so a repeated or updated report changes one row.
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True)
-    kind: Mapped[str] = mapped_column(String(10))
-    # Seconds away, or characters pasted.
+    kind: Mapped[str] = mapped_column(String(20))
+    # Seconds away or out of full screen, or characters pasted.
     amount: Mapped[int] = mapped_column(Integer)
     question_id: Mapped[str | None] = mapped_column(
         Uuid(as_uuid=False),
