@@ -102,3 +102,31 @@ def test_demo_shows_activity(anonymous):
     newest, second = teacher("GET", "/submissions")[:2]
     assert seen_by(teacher, newest) == []
     assert [e["kind"] for e in seen_by(teacher, second)] == ["away", "away", "paste"]
+
+
+def test_full_screen_is_recorded_on_its_own(db, student, teacher, make_exam):
+    exam = make_exam(CHOICE, publish=False)
+    path = f"/exams/{exam['id']}"
+    assert exam["full_screen"] is False
+    teacher("PUT", path, json={**EXAM, "full_screen": True})
+    attempt = start(student, teacher("POST", f"{path}/publish"))
+    assert attempt["full_screen"] is True
+    age(db, attempt, 1)
+
+    save(
+        student,
+        attempt,
+        report("full_screen_exit", 9000),
+        report("no_full_screen", 0),
+        report("away", 30),  # participants were not told about these two
+        report("paste", 300),
+    )
+    events = {e["kind"]: e["amount"] for e in seen_by(teacher, attempt)}
+    assert events.keys() == {"full_screen_exit", "no_full_screen"}
+    assert 60 <= events["full_screen_exit"] < 90
+
+
+def test_full_screen_events_need_the_setting(student, teacher, recorded_exam):
+    attempt = start(student, recorded_exam)
+    save(student, attempt, report("full_screen_exit", 5))
+    assert seen_by(teacher, attempt) == []

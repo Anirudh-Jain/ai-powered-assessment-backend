@@ -13,6 +13,7 @@ class ExamWrite(BaseModel):
     pass_percentage: float = Field(ge=0, le=100)
     record_activity: bool = False
     block_paste: bool = False
+    full_screen: bool = False
 
 
 class ExamOut(BaseModel):
@@ -24,6 +25,7 @@ class ExamOut(BaseModel):
     is_published: bool
     record_activity: bool
     block_paste: bool
+    full_screen: bool
     created_at: datetime
     teacher_name: str
     question_count: int

@@ -58,6 +58,9 @@ pgvector, Docker, uv
   sees it beside the answers. It never changes a score, because a browser can be
   tampered with and a notification can look like an absence. Participants are told
   before they start. Multiple-choice options are shuffled for everyone.
+- **Optional full screen.** The questions are covered while a participant is out of
+  full screen. A browser can always be left, so this records exits and never ends an
+  attempt. Devices without full screen, such as iPhones, are let in and marked.
 - **Access control.** Creators only reach their own assessments. Participants never
   receive the answer key before their result is final.
 - **Demo workspaces.** `POST /auth/demo` creates a private creator, participant and
@@ -154,6 +157,7 @@ erDiagram
         bool is_published
         bool record_activity
         bool block_paste
+        bool full_screen
     }
     questions {
         uuid id PK
@@ -181,7 +185,7 @@ erDiagram
     activity_events {
         uuid submission_id PK, FK
         uuid id PK
-        string kind "away or paste"
+        string kind "away, paste or full screen"
         int amount "seconds or characters"
         uuid question_id FK
     }
